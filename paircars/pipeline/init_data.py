@@ -432,10 +432,12 @@ def cli():
         help="Do not kill occupied port",
     )
     parser.add_argument(
+        "--datadir",
         "--configdir",
+        dest="datadir",
         type=str,
         default="",
-        help="User provided custom configuration data directory",
+        help="User provided custom data directory (--configdir is accepted as an alias)",
     )
     parser.add_argument("--update", action="store_true", help="Update existing data")
     parser.add_argument(
@@ -462,7 +464,7 @@ def cli():
 
     msg = main(
         init=args.init,
-        datadir=args.configdir,
+        datadir=args.datadir,
         port=args.port,
         do_kill_port=args.kill_port,
         update=args.update,
