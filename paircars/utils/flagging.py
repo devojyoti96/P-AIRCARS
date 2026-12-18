@@ -149,10 +149,12 @@ def flag_badants(msname, antlist=None):
     tb = table()
     tb.open(msname)
     ant1 = tb.getcol("ANTENNA1")
+    ant2 = tb.getcol("ANTENNA2")
     flag = tb.getcol("FLAG")
     tb.close()
     for ant in ant_ids:
-        pos = np.where(ant1 == ant)
+        # A baseline is stored once, with either antenna first: flag both.
+        pos = np.where((ant1 == ant) | (ant2 == ant))
         flag[..., pos] = True
     tb.open(msname, nomodify=False)
     tb.putcol("FLAG", flag)
