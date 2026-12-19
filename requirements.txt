@@ -158,7 +158,7 @@ pexpect==4.9.0
 pillow==10.4.0
 platformdirs==4.2.2
 pluggy==1.5.0
-prefect==3.6.28.dev2
+prefect==3.4.9
 prefect-dask==0.3.6
 prometheus_client==0.24.1
 prompt_toolkit==3.0.47
