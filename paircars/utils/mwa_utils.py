@@ -1,13 +1,16 @@
-import numpy as np
+import math
 import os
 import warnings
+from contextlib import suppress
+
 import astropy.units as u
+import numpy as np
 import requests
-import math
-from astropy.wcs import FITSFixedWarning
 from astropy.io import fits
 from astropy.time import Time
-from casatools import msmetadata, ms as casamstool
+from astropy.wcs import FITSFixedWarning
+from casatools import ms as casamstool
+from casatools import msmetadata
 
 warnings.simplefilter("ignore", category=FITSFixedWarning)
 
@@ -119,7 +122,7 @@ def get_MWA_coarse_bands(msname, flag_central_chan=False):
     """
     bad_spw = get_bad_chans(msname, flag_central_chan=flag_central_chan)
     if bad_spw:
-        bad_chans = set(int(i) for i in bad_spw.split("0:")[1].split(";"))
+        bad_chans = {int(i) for i in bad_spw.split("0:")[1].split(";")}
     else:
         bad_chans = set()
     msmd = msmetadata()
@@ -129,7 +132,7 @@ def get_MWA_coarse_bands(msname, flag_central_chan=False):
     msmd.close()
     msmd.done()
     nchan = len(freqs)
-    nchan_coarse = int(round(1.28 / freqres))
+    nchan_coarse = round(1.28 / freqres)
     start_ms_freq = np.nanmin(freqs)
     end_ms_freq = np.nanmax(freqs)
     coarse_chans = []
@@ -174,8 +177,8 @@ def get_bad_chans(msname, flag_central_chan=False):
     bw = nchan * chanres
     if chanres > 0.16 or bw < 1.28:
         return ""
-    n_per_coarse = int(round(1.28 / chanres))
-    n_edge = max(1, int(round(0.16 / chanres)))
+    n_per_coarse = round(1.28 / chanres)
+    n_edge = max(1, round(0.16 / chanres))
     bad_channels = set()
     for start in range(0, nchan, n_per_coarse):
         coarse_end = min(start + n_per_coarse - 1, nchan - 1)
@@ -241,30 +244,28 @@ def get_good_chans(msname):
 
 def get_mwa_bad_ants(metafits):
     """
-    Function to determine non-working MWA tiles for a observation
+    Determine non-working MWA tiles for an observation.
 
     Parameters
     ----------
     metafits : str
-        Name of the metafits file
+        Name of the metafits file.
 
     Returns
     -------
     str
-        Non-working antenna names
+        Comma-separated names of flagged tiles starting with Hex, LB or Tile.
     """
     data = fits.getdata(metafits)
-    flags = np.array(data["Flag"])
-    tiles = np.array(data["TileName"])
-    pos = np.where(flags == 1)
-    bad_tiles = tiles[pos]
-    bad_tiles = np.unique(bad_tiles)
-    bad_antennas = ""
-    if len(bad_tiles) > 0:
-        for ant in bad_tiles:
-            bad_antennas += str(ant) + ","
-        bad_antennas = bad_antennas[:-1]
-    return bad_antennas
+    flags = np.asarray(data["Flag"])
+    tiles = np.char.strip(np.asarray(data["TileName"], dtype=str))
+    valid_tiles = (
+        np.char.startswith(tiles, "Hex")
+        | np.char.startswith(tiles, "LB")
+        | np.char.startswith(tiles, "Tile")
+    )
+    bad_tiles = np.unique(tiles[(flags == 1) | ~valid_tiles]) # This will exclude any EDA, AAV stations
+    return ",".join(bad_tiles)
 
 
 def get_gleam_uvrange(msname):
@@ -389,13 +390,11 @@ def download_MWA_metafits(OBSID, outdir=".", max_tries=5):
         return metafits
     url = f"https://ws.mwatelescope.org/metadata/fits?obs_id={OBSID}"
     for attempt in range(max_tries):
-        try:
+        with suppress(requests.exceptions.RequestException, OSError):
             r = requests.get(url, timeout=30)
             if r.status_code == 200:
                 with open(metafits, "wb") as f:
                     f.write(r.content)
                 return metafits
-        except Exception:
-            pass
     print(f"Metafits file could not be downloaded after {max_tries} tries.")
     return None
