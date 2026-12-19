@@ -1,37 +1,39 @@
-import logging
-import numpy as np
 import argparse
-import traceback
-import time
-import sys
+import logging
 import os
-from dask import delayed
+import sys
+import time
+import traceback
+
+import numpy as np
 from astropy.io import fits
+from dask import delayed
+
 from paircars.utils.basic_utils import (
-    suppress_output,
-    print_banner,
     capture_all_output,
+    print_banner,
+    suppress_output,
 )
 from paircars.utils.flagging import (
-    flagsummary,
-    flag_badchan,
-    flag_badants,
     do_flag_backup,
+    flag_badants,
+    flag_badchan,
+    flagsummary,
 )
 from paircars.utils.logger_utils import (
     SmartDefaultsHelpFormatter,
     clean_shutdown,
-    init_logger,
     get_logger_safe,
+    init_logger,
 )
 from paircars.utils.ms_metadata import check_datacolumn_valid
 from paircars.utils.mwa_utils import get_bad_chans, get_mwa_bad_ants, get_ncoarse
 from paircars.utils.proc_manage_utils import (
-    scale_worker_and_wait,
     get_local_dask_cluster,
+    scale_worker_and_wait,
 )
-from paircars.utils.uvflagger import flagger
 from paircars.utils.resource_utils import drop_cache, limit_threads
+from paircars.utils.uvflagger import flagger
 
 logging.getLogger("distributed").setLevel(logging.CRITICAL)
 logging.getLogger("distributed.worker").setLevel(logging.CRITICAL)
@@ -121,7 +123,7 @@ def single_ms_flag(
         if restore_flag:
             print(f"Restoring all previous flags for ms: {msname}")
             with suppress_output():
-                flagdata(vis=msname, mode="unflag", spw="0", flagbackup=False)
+                flagdata(vis=msname, mode="unflag", spw="", flagbackup=False)
         if flag_backup:
             print(f"Taking flag backup for ms: {msname}")
             do_flag_backup(msname, flagtype="flagdata")
@@ -137,7 +139,6 @@ def single_ms_flag(
                     flag_badchan(msname, badspw)
             except Exception:
                 traceback.print_exc()
-                pass
 
         ##############################
         # Flagging bad antennas
@@ -150,7 +151,6 @@ def single_ms_flag(
                     flag_badants(msname, antlist=bad_ants_str.split(","))
             except Exception:
                 traceback.print_exc()
-                pass
 
         #################################
         # Flag quack timestamps
@@ -193,7 +193,6 @@ def single_ms_flag(
                     )
             except Exception:
                 traceback.print_exc()
-                pass
 
         ####################################################
         # Check if required columns are present for residual
@@ -278,7 +277,6 @@ def single_ms_flag(
                 )
         except Exception:
             traceback.print_exc()
-            pass
 
         #################################
         # Flag auto-correlations
@@ -304,7 +302,6 @@ def single_ms_flag(
                     )
             except Exception:
                 traceback.print_exc()
-                pass
 
         ##############
         # Tfcrop flag
@@ -349,7 +346,6 @@ def single_ms_flag(
                     )
             except Exception:
                 traceback.print_exc()
-                pass
 
         #############
         # Rflag flag
@@ -388,7 +384,6 @@ def single_ms_flag(
                     )
             except Exception:
                 traceback.print_exc()
-                pass
 
         ##############
         # Extend flag
@@ -434,7 +429,6 @@ def single_ms_flag(
                     )
             except Exception:
                 traceback.print_exc()
-                pass
 
         ######################
         # UVbin flagger
@@ -556,8 +550,8 @@ def do_flagging(
 
     try:
         with limit_threads(n_threads=n_threads):
-            from casatools import msmetadata
             from casatasks import flagdata
+            from casatools import msmetadata
 
         header = fits.getheader(metafits)
         mode = header["MODE"]
@@ -597,12 +591,6 @@ def do_flagging(
 
         for msname in mslist:
             msname = os.path.abspath(msname.rstrip("/"))
-            if restore_flag:
-                logger.info(f"Restoring all previous flags for ms: {msname}")
-                with suppress_output():
-                    flagdata(vis=msname, mode="unflag", spw="0", flagbackup=False)
-            if flag_backup:
-                do_flag_backup(msname, flagtype="flagdata")
             tasks.append(
                 delayed(single_ms_flag_wrapper)(
                     msname=msname,
