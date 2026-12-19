@@ -270,6 +270,7 @@ def run_postcal_flag(
         "flag_autocorr=False,"
         "force_flag=True,"
         f"threshold={threshold},"
+        "restore_flag=False,"
         f"n_threads={n_threads},"
         f"mem_limit={mem_limit})"
     )
@@ -285,6 +286,7 @@ def run_postcal_flag(
         flag_autocorr=False,
         force_flag=True,
         threshold=threshold,
+        restore_flag=False,
         n_threads=n_threads,
         mem_limit=mem_limit,
     )
