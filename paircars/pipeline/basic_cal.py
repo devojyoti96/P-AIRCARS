@@ -208,7 +208,7 @@ def run_crossphasecal(
 def run_applycal(
     msname,
     applymode="",
-    flagbackup=True,
+    flagbackup=False,
     gaintable=[],
     gainfield=[],
     interp=[],
@@ -440,6 +440,7 @@ def single_ms_cal_and_flag(
             ##############################
             if do_postcal_flag:
                 do_flag_backup(msname, flagtype="postcal")
+                pre_unflag_chans, pre_flag_chans = get_chans_flag(msname)
                 print(
                     f"Performing post-calibration flagging - MS: {msname}, threshold: {flag_threshold}"
                 )
@@ -450,10 +451,11 @@ def single_ms_cal_and_flag(
                     n_threads=n_threads,
                     mem_limit=mem_limit,
                 )
-                unflag_chans, flag_chans = get_chans_flag(msname)
-                if len(flag_chans) / (len(unflag_chans) + len(flag_chans)) > 0.5:
+                post_unflag_chans, post_flag_chans = get_chans_flag(msname)
+                new_flag_chans = len(post_flag_chans) - len(pre_flag_chans)
+                if new_flag_chans / len(pre_unflag_chans) > 0.5:
                     print(
-                        "Restoring flags because of large number of channels flagged."
+                        "Restoring flags because more than 50% previously unflagged channels getting flagged."
                     )
                     with suppress_output():
                         flagmanager(vis=msname, mode="restore", versionname="postcal_1")
