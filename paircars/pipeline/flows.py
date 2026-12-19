@@ -169,17 +169,17 @@ def basic_cal_subflow(
                     filtered_kcross_tables.append(kcross)
             crossphase_tables = filtered_kcross_tables
 
-            if len(bandpass_tables) < len(coarse_chans) or len(crossphase_tables) < len(
-                coarse_chans
-            ):
+            # Crossphase tables are only made with polarisation calibration.
+            missing_bpass = set(coarse_chans) - set(bpass_coarse_chans)
+            missing_kcross = (
+                set(coarse_chans) - set(kcross_coarse_chans) if do_polcal else set()
+            )
+            if missing_bpass or missing_kcross:
                 ########################################################################
                 # If calibrator tables present for some coarse channels and for some not
                 # Only do calibration for the ones calibration is not done
                 ########################################################################
-                coarse_chans = sorted(
-                    set(coarse_chans)
-                    - (set(bpass_coarse_chans) | set(kcross_coarse_chans))
-                )
+                coarse_chans = sorted(missing_bpass | missing_kcross)
                 print_banner(
                     f"Calibrator solutions remains for coarse channels: {coarse_chans}"
                 )
@@ -738,6 +738,7 @@ def selfcal_subflow(
         for coarse_chan in ms_coarse_chans:
             coarse_chans.append(coarse_chan)
     try:
+        selfcal_leakage = []  # stays empty when polarisation calibration is off
         ###################################################
         # Checking if selfcal tables already exist or not
         ###################################################
