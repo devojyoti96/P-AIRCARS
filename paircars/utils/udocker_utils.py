@@ -1,13 +1,15 @@
-import traceback
-import tempfile
-import os
-import subprocess
-import numpy as np
-import socket
 import getpass
+import os
+import socket
+import subprocess
+import tempfile
+import traceback
 from pathlib import Path
+
+import numpy as np
+
 from .basic_utils import get_datadir, wait_for_port
-from .killjob_utils import terminate_process_and_children, kill_port
+from .killjob_utils import kill_port, terminate_process_and_children
 from .resource_utils import limit_threads
 
 ####################

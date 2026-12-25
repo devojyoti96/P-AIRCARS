@@ -1,10 +1,11 @@
-import os
 import asyncio
+import os
 import threading
+from datetime import datetime, timedelta, timezone
+
 from prefect.client.orchestration import get_client
-from prefect.client.schemas.sorting import LogSort
 from prefect.client.schemas.filters import LogFilter
-from datetime import datetime, timezone, timedelta
+from prefect.client.schemas.sorting import LogSort
 
 local_tz = datetime.now().astimezone().tzinfo
 
@@ -60,8 +61,7 @@ async def save_logs_by_task_id(
                                 else str(log.level)
                             )
                             f.write(f"{level} | {ts} | {task_name} | {log.message}\n")
-                        if log.timestamp > last_timestamp:
-                            last_timestamp = log.timestamp
+                        last_timestamp = max(last_timestamp, log.timestamp)
             except Exception as e:
                 with open(logfile, "a") as f:
                     f.write(f"Error fetching task logs: {e}\n")
@@ -101,8 +101,7 @@ async def save_logs_by_task_id(
                                 else str(log.level)
                             )
                             f.write(f"{level} | {ts} | {task_name} | {log.message}\n")
-                        if log.timestamp > last_timestamp:
-                            last_timestamp = log.timestamp
+                        last_timestamp = max(last_timestamp, log.timestamp)
                 await asyncio.sleep(1)
         except Exception as e:
             print("FINAL DRAIN ERROR:", e)
@@ -163,8 +162,7 @@ async def save_logs_by_flow_id(
                                 else str(log.level)
                             )
                             f.write(f"{level} | {ts} | {flow_name} | {log.message}\n")
-                        if log.timestamp > last_timestamp:
-                            last_timestamp = log.timestamp
+                        last_timestamp = max(last_timestamp, log.timestamp)
             except Exception as e:
                 print("LOG ERROR:", e)
                 with open(logfile, "a") as f:
@@ -207,8 +205,7 @@ async def save_logs_by_flow_id(
                                 else str(log.level)
                             )
                             f.write(f"{level} | {ts} | {flow_name} | {log.message}\n")
-                        if log.timestamp > last_timestamp:
-                            last_timestamp = log.timestamp
+                        last_timestamp = max(last_timestamp, log.timestamp)
                 await asyncio.sleep(1)
         except Exception as e:
             print("FINAL DRAIN ERROR:", e)

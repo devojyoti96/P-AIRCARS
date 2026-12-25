@@ -1,28 +1,30 @@
-import logging
-import psutil
-import numpy as np
 import argparse
-import traceback
-import time
-import glob
-import sys
-import os
 import contextlib
+import glob
+import logging
+import os
+import sys
+import time
+import traceback
+
+import numpy as np
+import psutil
 from dask.distributed import as_completed
+
 from paircars.utils.basic_utils import print_banner
+from paircars.utils.image_utils import filter_images
 from paircars.utils.logger_utils import (
     SmartDefaultsHelpFormatter,
     clean_shutdown,
-    init_logger,
     get_logger_safe,
+    init_logger,
 )
-from paircars.utils.mwa_ploting_utils import make_mwa_overlay, get_all_euv_maps
-from paircars.utils.resource_utils import drop_cache
-from paircars.utils.image_utils import filter_images
+from paircars.utils.mwa_ploting_utils import get_all_euv_maps, make_mwa_overlay
 from paircars.utils.proc_manage_utils import (
-    scale_worker_and_wait,
     get_local_dask_cluster,
+    scale_worker_and_wait,
 )
+from paircars.utils.resource_utils import drop_cache
 
 logging.getLogger("distributed").setLevel(logging.CRITICAL)
 logging.getLogger("distributed.worker").setLevel(logging.CRITICAL)

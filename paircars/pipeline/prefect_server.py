@@ -1,18 +1,20 @@
 import argparse
-import sys
-import os
-import numpy as np
 import getpass
-from paircars.utils.basic_utils import get_datadir, check_port_status, get_free_port
+import os
+import sys
+
+import numpy as np
+
+from paircars.utils.basic_utils import check_port_status, get_datadir, get_free_port
 from paircars.utils.logger_utils import SmartDefaultsHelpFormatter
-from paircars.utils.proc_manage_utils import get_scheduler_name
 from paircars.utils.prefect_setup_utils import (
-    start_prefect_server,
-    stop_prefect_server,
     prefect_server_status,
     save_prefect_env_to_file,
     show_prefect_config,
+    start_prefect_server,
+    stop_prefect_server,
 )
+from paircars.utils.proc_manage_utils import get_scheduler_name
 
 
 def cli():

@@ -1,29 +1,31 @@
-import logging
-import numpy as np
 import argparse
-import time
-import sys
+import logging
 import os
+import sys
+import time
+
+import numpy as np
+from astropy.io import fits
 from casatools import msmetadata
 from dask import delayed
-from astropy.io import fits
-from paircars.utils.basic_utils import print_banner, capture_all_output
+
+from paircars.utils.basic_utils import capture_all_output, print_banner
 from paircars.utils.casatasks import single_mstransform
+from paircars.utils.flagging import flag_badchan
 from paircars.utils.logger_utils import (
     SmartDefaultsHelpFormatter,
     clean_shutdown,
-    init_logger,
     get_logger_safe,
+    init_logger,
 )
 from paircars.utils.ms_metadata import get_timeranges, get_total_time
 from paircars.utils.mwa_utils import (
     get_MWA_coarse_bands,
     get_MWA_coarse_chan,
 )
-from paircars.utils.flagging import flag_badchan
 from paircars.utils.proc_manage_utils import (
-    scale_worker_and_wait,
     get_local_dask_cluster,
+    scale_worker_and_wait,
 )
 from paircars.utils.resource_utils import drop_cache
 from paircars.utils.sunpos_utils import move_to_sun
@@ -188,8 +190,7 @@ def split_target_scans(
             msmd.close()
             if freqres > 0:  # Image resolution is in MHz
                 chanwidth = int(freqres / chanres_MHz)
-                if chanwidth < 1:
-                    chanwidth = 1
+                chanwidth = max(chanwidth, 1)
             else:
                 chanwidth = 1
             if timeres > 0:  # Image resolution is in seconds

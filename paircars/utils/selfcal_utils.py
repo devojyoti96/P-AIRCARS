@@ -1,39 +1,41 @@
-import numpy as np
-import numexpr as ne
-import traceback
 import glob
+import multiprocessing as mp
 import os
 import subprocess
-import multiprocessing as mp
-from casatools import msmetadata
-from astropy.io import fits
+import traceback
 from concurrent.futures import ProcessPoolExecutor
+
+import numexpr as ne
+import numpy as np
+from astropy.io import fits
+from casatools import msmetadata
+
 from .basic_utils import (
-    suppress_output,
     ra_dec_to_hms_dms,
+    suppress_output,
     weighted_mean,
 )
-from .resource_utils import limit_threads
-from .flagging import do_flag_backup, flag_quartical_table
-from .uvflagger import flagger
 from .calibration import (
     fluxcal_caltable,
-    uvrange_casa_to_quartical,
-    quartical_matrix_normalize,
     get_cal_flag_info,
+    quartical_matrix_normalize,
+    uvrange_casa_to_quartical,
 )
-from .imaging import calc_sun_dia
+from .flagging import do_flag_backup, flag_quartical_table
 from .image_utils import (
-    create_circular_mask_array,
     calc_solar_image_stat,
-    generate_tb_map,
-    make_timeavg_image,
-    make_stokes_wsclean_imagecube,
     check_valid_image,
     create_circular_mask,
+    create_circular_mask_array,
+    generate_tb_map,
+    make_stokes_wsclean_imagecube,
+    make_timeavg_image,
 )
-from .udocker_utils import run_wsclean, run_quartical
-from .sunpos_utils import determine_quiet_disk, cal_apparent_solarcenter
+from .imaging import calc_sun_dia
+from .resource_utils import limit_threads
+from .sunpos_utils import cal_apparent_solarcenter, determine_quiet_disk
+from .udocker_utils import run_quartical, run_wsclean
+from .uvflagger import flagger
 
 
 def cal_crossphase(imagename):
@@ -272,7 +274,7 @@ def quiet_sun_selfcal(msname, logger, selfcaldir, refant="1", solint="inf"):
     str
         Caltable name
     """
-    from casatasks import ft, delmod, gaincal, applycal, flagmanager
+    from casatasks import applycal, delmod, flagmanager, ft, gaincal
 
     prefix = (
         selfcaldir + "/" + os.path.basename(msname).split(".ms")[0] + "_selfcal_present"
@@ -1389,7 +1391,7 @@ def selfcal_round(
     mem = max(1, mem)
 
     with limit_threads(n_threads=ncpu):
-        from casatasks import gaincal, bandpass, applycal, flagdata, delmod, flagmanager
+        from casatasks import applycal, bandpass, delmod, flagdata, flagmanager, gaincal
         from casatools import table
 
     cwd = os.getcwd()

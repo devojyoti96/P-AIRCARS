@@ -1,23 +1,25 @@
-import astropy.units as u
-import os
 import copy
+import os
 import traceback
+
+import astropy.units as u
 import numpy as np
-from astropy.time import Time
 from astropy.coordinates import (
-    EarthLocation,
     AltAz,
+    EarthLocation,
+    SkyCoord,
     get_sun,
     solar_system_ephemeris,
-    SkyCoord,
 )
 from astropy.io import fits
+from astropy.time import Time
 from astropy.wcs import WCS
 from casatools import msmetadata
+
 from .basic_utils import get_datadir, mjdsec_to_timestamp
-from .udocker_utils import run_solar_sidereal_cor, run_chgcenter
 from .image_utils import create_circular_mask_array
 from .imaging import calc_sun_dia
+from .udocker_utils import run_chgcenter, run_solar_sidereal_cor
 
 #####################################
 # Sun position related
@@ -220,7 +222,7 @@ def determine_quiet_disk(imagename, sigma=10):
     if os.path.exists(imagename) is False:
         return False, 0.0
     from scipy.ndimage import gaussian_filter
-    from skimage.morphology import remove_small_objects, convex_hull_image
+    from skimage.morphology import convex_hull_image, remove_small_objects
 
     try:
         data = fits.getdata(imagename)
@@ -333,8 +335,8 @@ def cal_apparent_solarcenter(imagename, sigma=10, use_gaussian=False):
             data2d = data
         circular_mask = create_circular_mask_array(data2d, pix_radius)
         if use_gaussian:
-            from scipy.optimize import curve_fit
             from scipy.ndimage import gaussian_filter
+            from scipy.optimize import curve_fit
 
             data2d = gaussian_filter(data2d, sigma=3)
             max_pos = np.where(data2d == np.nanmax(data2d))

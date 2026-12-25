@@ -1,8 +1,10 @@
-import numpy as np
 import os
-import traceback
 import time
-from casatools import table, msmetadata
+import traceback
+
+import numpy as np
+from casatools import msmetadata, table
+
 from .basic_utils import suppress_output
 from .resource_utils import limit_threads
 
@@ -30,10 +32,7 @@ def check_scan_in_caltable(caltable, scan):
     tb.open(caltable)
     scans = tb.getcol("SCAN_NUMBER")
     tb.close()
-    if int(scan) in scans:
-        return True
-    else:
-        return False
+    return int(scan) in scans
 
 
 def reset_weights_and_flags(
@@ -93,7 +92,6 @@ def reset_weights_and_flags(
         tb.flush()
         tb.close()
         os.system(f"touch {msname}/.reset")
-    return
 
 
 def transfer_cor_to_data(msname,mem_limit=-1):
@@ -175,7 +173,7 @@ def single_mstransform(
     n_threads = max(1, n_threads)
 
     with limit_threads(n_threads=n_threads):
-        from casatasks import mstransform, initweights, flagdata
+        from casatasks import flagdata, initweights, mstransform
 
     if timebin == "" or timebin is None:
         timeaverage = False
@@ -220,7 +218,7 @@ def single_mstransform(
                 )
         os.system(f"touch {outputms}/.splited")
         return 0, outputms
-    except Exception:
+    except (RuntimeError, OSError, ValueError, TypeError):
         traceback.print_exc()
         if os.path.exists(outputms):
             os.system("rm -rf " + outputms)

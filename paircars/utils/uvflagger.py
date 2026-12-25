@@ -1,11 +1,15 @@
-import numpy as np
-import traceback
+import math
 import os
 import resource
-import math
+import traceback
+
+import numpy as np
 import psutil
-from casatools import table, msmetadata, ms as casamstool
-from joblib import Parallel, delayed as jobdelayed
+from casatools import ms as casamstool
+from casatools import msmetadata, table
+from joblib import Parallel
+from joblib import delayed as jobdelayed
+
 from .flagging import do_flag_backup
 from .ms_metadata import get_pol_names
 
@@ -67,8 +71,7 @@ def uvbin_flagger(
     if max_uv / min_uv > 1000:
         current_num_bins = min(100, num_bins * 2)
     # Ensure num_bins is at least 2 for logspace
-    if current_num_bins < 2:
-        current_num_bins = 2
+    current_num_bins = max(current_num_bins, 2)
     if binning_type == "log":
         bins = np.logspace(np.log10(min_uv), np.log10(max_uv), current_num_bins)
     else:

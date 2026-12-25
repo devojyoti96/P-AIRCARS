@@ -1,10 +1,12 @@
 import os
+import subprocess
 import warnings
+
 import numexpr as ne
 import numpy as np
-import subprocess
 from casatools import table as casatable
-from .basic_utils import suppress_output, average_with_padding, filter_outliers
+
+from .basic_utils import average_with_padding, filter_outliers, suppress_output
 from .flagging import get_chans_flag
 
 warnings.filterwarnings("ignore")
@@ -291,7 +293,7 @@ def crossphasecal(
     if chanwidth > 1:
         chan_flags = np.array([False] * len(crossphase))
     else:
-        unflag_chans, flag_chans = get_chans_flag(msname)
+        _unflag_chans, flag_chans = get_chans_flag(msname)
         chan_flags = np.array([False] * len(crossphase))
         chan_flags[flag_chans] = True
     crossphase[flag_chans] = np.nan

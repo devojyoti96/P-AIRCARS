@@ -1,13 +1,15 @@
-import numpy as np
 import warnings
-from scipy.interpolate import interp1d
-from casatools import msmetadata
+
+import numpy as np
 from astropy.io import fits
 from astropy.wcs import FITSFixedWarning
+from casatools import msmetadata
+from scipy.interpolate import interp1d
+
 from .basic_utils import mjdsec_to_timestamp
-from .mwapb_utils import get_pb_radec, make_primarybeammap
-from .mwa_utils import get_bad_chans
 from .imaging import calc_sun_dia
+from .mwa_utils import get_bad_chans
+from .mwapb_utils import get_pb_radec, make_primarybeammap
 from .sunpos_utils import radec_sun
 
 warnings.simplefilter("ignore", category=FITSFixedWarning)
@@ -416,7 +418,7 @@ def calc_dynamic_spectrum(msname, metafits, outdir, n_threads=-1):
     smallest_wavelength = 299792458.0 / (highest_freq * (10**6))
     max_uv = 100.0 / smallest_wavelength
     baselines = get_short_baselines(msname, max_uv=max_uv, nmax=3)
-    sun_radec_string, sun_ra, sun_dec, radeg, decdeg = radec_sun(msname)
+    _sun_radec_string, _sun_ra, _sun_dec, radeg, decdeg = radec_sun(msname)
 
     ######################################################
     # Receiver, pickup temperature and solar solid angles
@@ -478,12 +480,12 @@ def calc_dynamic_spectrum(msname, metafits, outdir, n_threads=-1):
             #################################
             freq = freqs[i]
             (
-                beamsky_sum_xx,
-                beam_sum_xx,
+                _beamsky_sum_xx,
+                _beam_sum_xx,
                 T_ant_xx,
                 beam_dOMEGA_sum_xx,
-                beamsky_sum_yy,
-                beam_sum_yy,
+                _beamsky_sum_yy,
+                _beam_sum_yy,
                 T_ant_yy,
                 beam_dOMEGA_sum_yy,
                 T_fringe_xx,
@@ -630,7 +632,7 @@ def calc_dynamic_spectrum(msname, metafits, outdir, n_threads=-1):
     try:
         quack_time = fits.getheader(metafits)["QUACKTIM"]
         quack_timestamp = int(quack_time / timeres) + 1
-    except Exception:
+    except (OSError, KeyError, ValueError, TypeError):
         quack_timestamp = int(2.0 / timeres) + 1
     timestamps = [mjdsec_to_timestamp(mjdsec, str_format=0) for mjdsec in times]
     t_string = "".join(timestamps[0].split("T")[0].split("-")) + "".join(

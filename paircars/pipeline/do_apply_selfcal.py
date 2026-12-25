@@ -1,28 +1,30 @@
-import logging
-import numpy as np
 import argparse
-import time
 import glob
-import sys
+import logging
 import os
+import sys
+import time
+
+import numpy as np
+from astropy.io import fits
 from casatools import msmetadata
 from dask import delayed
-from astropy.io import fits
+
+from paircars.pipeline.do_apply_basiccal import applysol_wrapper
+from paircars.utils.basic_utils import print_banner
 from paircars.utils.logger_utils import (
     SmartDefaultsHelpFormatter,
     clean_shutdown,
-    init_logger,
     get_logger_safe,
+    init_logger,
 )
-from paircars.utils.basic_utils import print_banner
 from paircars.utils.ms_metadata import check_datacolumn_valid
 from paircars.utils.mwa_utils import freq_to_MWA_coarse, get_ncoarse
 from paircars.utils.proc_manage_utils import (
-    scale_worker_and_wait,
     get_local_dask_cluster,
+    scale_worker_and_wait,
 )
 from paircars.utils.resource_utils import drop_cache
-from paircars.pipeline.do_apply_basiccal import applysol_wrapper
 
 logging.getLogger("distributed").setLevel(logging.CRITICAL)
 logging.getLogger("distributed.worker").setLevel(logging.CRITICAL)

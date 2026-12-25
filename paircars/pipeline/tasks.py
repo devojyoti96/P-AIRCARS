@@ -1,37 +1,38 @@
+import glob
+import logging
 import os
 import socket
 import time
-import logging
-import glob
 from multiprocessing import Event
+
 from prefect import task
 from prefect.context import get_run_context
-from prefect_dask import get_dask_client
 from prefect.tasks import exponential_backoff
-from paircars.utils.basic_utils import internet_available
-from paircars.utils.proc_manage_utils import get_worker_cpu_time
+from prefect_dask import get_dask_client
+
 from paircars.data.sendmail import (
     send_paircars_notification as send_notification,
 )
-from paircars.utils.prefect_logger_utils import start_log_task_saver
 from paircars.pipeline import (
-    mwa_make_ds,
+    basic_cal,
+    do_apply_basiccal,
+    do_apply_selfcal,
+    do_compression,
+    do_imaging,
+    do_selfcal,
+    do_sidereal_cor,
     do_target_split,
     flagging,
     import_model,
-    basic_cal,
-    do_apply_basiccal,
-    do_sidereal_cor,
-    do_selfcal,
-    do_apply_selfcal,
-    do_imaging,
-    mwa_pbcor,
     make_data_products,
-    make_mwa_overlay,
     make_ms_plot,
-    do_compression,
+    make_mwa_overlay,
+    mwa_make_ds,
+    mwa_pbcor,
 )
-
+from paircars.utils.basic_utils import internet_available
+from paircars.utils.prefect_logger_utils import start_log_task_saver
+from paircars.utils.proc_manage_utils import get_worker_cpu_time
 
 logging.getLogger("distributed").setLevel(logging.CRITICAL)
 logging.getLogger("distributed.worker").setLevel(logging.CRITICAL)
@@ -351,6 +352,7 @@ def run_flag(
     flagdata_type="target",
     run_uvbinflagger=False,
     restore_flag=True,
+    flagbackup=True,
     jobid=0,
     cpu_frac=0.8,
     mem_frac=0.8,
@@ -391,6 +393,8 @@ def run_flag(
         Run uvbin flagger or not
     restore_flag : bool, optional
         Restore flags or not
+    flagbackup : bool, optional
+        Keep flag backup
     jobid : int, optional
         Job ID
     cpu_frac : float, optional
@@ -459,7 +463,7 @@ def run_flag(
                 flagdimension=flagdimension,
                 restore_flag=restore_flag,
                 run_uvbinflagger=run_uvbinflagger,
-                flagbackup=False,
+                flagbackup=flagbackup,
                 cpu_frac=float(cpu_frac),
                 mem_frac=float(mem_frac),
                 logfile=logfile,

@@ -1,14 +1,18 @@
-import numpy as np
-import traceback
 import os
+import traceback
+from datetime import datetime as dt
+from datetime import timezone
+
 import dask
-from datetime import datetime as dt, timezone
+import numpy as np
+from casatools import ms as casamstool
+from casatools import msmetadata, table
 from daskms.experimental.zarr import xds_from_zarr, xds_to_zarr
-from .basic_utils import suppress_output, mjdsec_to_timestamp
+
+from .basic_utils import mjdsec_to_timestamp, suppress_output
 from .calibration import get_quartical_soltype
-from .resource_utils import limit_threads
 from .imaging import calc_maxuv
-from casatools import table, msmetadata, ms as casamstool
+from .resource_utils import limit_threads
 
 
 ###############################
@@ -34,22 +38,20 @@ def flagsummary(msname, summary_file):
 
     with suppress_output():
         s = flagdata(vis=msname, mode="summary")
-    allkeys = s.keys()
-    with open(summary_file, "w") as f:
-        f.write(f"Flag summary of: {msname}\n")
-        for x in allkeys:
-            try:
-                for y in s[x].keys():
-                    try:
-                        flagged_percent = 100.0 * (
-                            s[x][y]["flagged"] / s[x][y]["total"]
-                        )
-                        logstring = f"{x} {y} {flagged_percent}\n"
-                        f.write(logstring)
-                    except Exception:
-                        pass
-            except Exception:
-                pass
+        with open(summary_file, "w") as f:
+            f.write(f"Flag summary of: {msname}\n")
+            for x, entries in s.items():
+                if not isinstance(entries, dict):
+                    continue
+                for y, stats in entries.items():
+                    if not isinstance(stats, dict):
+                        continue
+                    flagged = stats.get("flagged")
+                    total = stats.get("total")
+                    if flagged is None or total is None or total <= 0:
+                        continue
+                    flagged_percent = 100.0 * flagged / total
+                    f.write(f"{x} {y} {flagged_percent}\n")
     return summary_file
 
 
@@ -76,7 +78,7 @@ def do_flag_backup(msname, flagtype="flagdata"):
                     version_num = (
                         int(version_name.split(":")[0].split(" ")[0].split("_")[-1]) + 1
                     )
-                except BaseException:
+                except ValueError:
                     version_num = 1
             else:
                 version_num = 1
@@ -120,7 +122,7 @@ def flag_badchan(msname, spw=""):
     return
 
 
-def flag_badants(msname, antlist=[]):
+def flag_badants(msname, antlist=None):
     """
     Flag bad antennas
 
@@ -131,8 +133,8 @@ def flag_badants(msname, antlist=[]):
     antlist : list
         Antenna list
     """
-    if len(antlist) == 0:
-        return
+    if antlist is None:
+        return []
     msmd = msmetadata()
     msmd.open(msname)
     antnames = msmd.antennanames()
@@ -142,12 +144,8 @@ def flag_badants(msname, antlist=[]):
     for ant in antlist:
         if type(ant) is int:
             ant_ids.append(ant)
-        else:
-            try:
-                pos = antnames.index(ant)
-                ant_ids.append(pos)
-            except Exception:
-                pass
+        elif ant in antnames:
+            ant_ids.append(antnames.index(ant))
     tb = table()
     tb.open(msname)
     ant1 = tb.getcol("ANTENNA1")
@@ -192,7 +190,7 @@ def uvbin_flag(
     from casatasks import flagdata, flagmanager
 
     try:
-        maxuv_m, maxuv_l = calc_maxuv(msname)
+        _maxuv_m, maxuv_l = calc_maxuv(msname)
         if flagbackup:
             do_flag_backup(msname, flagtype="uvbin_flagdata")
         maxuv_l = int(maxuv_l)
@@ -221,10 +219,10 @@ def uvbin_flag(
                             freqcutoff=threshold,
                             flagbackup=False,
                         )
-            except Exception:
+            except (RuntimeError, OSError, ValueError, TypeError):
                 pass
         return 0
-    except Exception:
+    except (RuntimeError, OSError, ValueError, TypeError, OverflowError):
         traceback.print_exc()
         if flagbackup:
             with suppress_output():
@@ -304,7 +302,7 @@ def get_unflagged_antennas(
     antenna_flags = flag_summary["antenna"]
     unflagged_antenna_names = []
     flag_frac_list = []
-    for ant in antenna_flags.keys():
+    for ant in antenna_flags:
         flag_frac = antenna_flags[ant]["flagged"] / antenna_flags[ant]["total"]
         if flag_frac < 1.0:
             unflagged_antenna_names.append(ant)
@@ -469,7 +467,7 @@ def flag_outside_uvrange(
                 print(f"Flagging command: {cmd}")
                 flagdata(vis=vis, **cmd)
         return 0
-    except Exception:
+    except (RuntimeError, OSError, ValueError, TypeError):
         traceback.print_exc()
         return 1
 

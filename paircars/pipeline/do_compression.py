@@ -1,22 +1,23 @@
-import os
+import argparse
 import glob
 import logging
-import time
+import os
 import sys
+import time
+
 import numpy as np
-import argparse
-from paircars.utils.image_utils import compress_fits, decompress_fits
 from dask import delayed
+
+from paircars.utils.image_utils import compress_fits, decompress_fits
 from paircars.utils.logger_utils import (
     SmartDefaultsHelpFormatter,
     clean_shutdown,
-    init_logger,
     get_logger_safe,
+    init_logger,
 )
-
 from paircars.utils.proc_manage_utils import (
-    scale_worker_and_wait,
     get_local_dask_cluster,
+    scale_worker_and_wait,
 )
 from paircars.utils.resource_utils import drop_cache
 

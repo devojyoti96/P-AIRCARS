@@ -1,15 +1,17 @@
-import psutil
-import numpy as np
-import time
+import getpass
 import os
 import signal
-import traceback
 import subprocess
-import getpass
-from distributed import Client
-from .basic_utils import get_datadir, check_port_status
-from .resource_utils import drop_cache
+import time
+import traceback
+from contextlib import suppress
 
+import numpy as np
+import psutil
+from distributed import Client
+
+from .basic_utils import check_port_status, get_datadir
+from .resource_utils import drop_cache
 
 username = getpass.getuser()
 
@@ -29,6 +31,7 @@ def kill_port(port):
             ["lsof", "-t", f"-i:{port}"],
             capture_output=True,
             text=True,
+            check=False,
         )
         for pid in result.stdout.split():
             os.kill(int(pid), signal.SIGKILL)
@@ -38,23 +41,21 @@ def terminate_process_and_children(pid, grace_period=3.0):
     """
     Try to gracefully terminate a process tree, then force kill if needed.
     """
-    try:
+    with suppress(psutil.NoSuchProcess, ProcessLookupError):
         parent = psutil.Process(pid)
         children = parent.children(recursive=True)
         for child in children:
-            try:
+            with suppress(psutil.NoSuchProcess, psutil.AccessDenied):
                 child.terminate()
-            except Exception:
-                pass
-        parent.terminate()
-        gone, alive = psutil.wait_procs([parent] + children, timeout=grace_period)
+        with suppress(psutil.NoSuchProcess, psutil.AccessDenied):
+            parent.terminate()
+        _, alive = psutil.wait_procs(
+            [parent] + children,
+            timeout=grace_period,
+        )
         for p in alive:
-            try:
+            with suppress(psutil.NoSuchProcess, psutil.AccessDenied):
                 p.kill()
-            except Exception:
-                pass
-    except (psutil.NoSuchProcess, ProcessLookupError):
-        pass
 
 
 def kill_localscheduler(jobid):
@@ -70,42 +71,35 @@ def kill_localscheduler(jobid):
         cachedir = f"{get_datadir()}/{username}"
         os.makedirs(cachedir, exist_ok=True)
         jobfile_name = f"{cachedir}/main_pids_{jobid}.txt"
-        if os.path.exists(jobfile_name) is False:
-            print(f"No P-AIRCARS job information available for job ID; {jobfile_name}")
+        if not os.path.exists(jobfile_name):
+            print(f"No P-AIRCARS job information available for job ID: {jobid}")
             return
         try:
-            results = np.loadtxt(jobfile_name, dtype="str", unpack=True)
+            results = np.loadtxt(jobfile_name, dtype=str, unpack=True)
             main_pid = int(results[1])
             scheduler_address = str(results[2])
             msdir = str(results[3])
             workdir = str(results[4])
             outdir = str(results[5])
-        except Exception:
+        except (OSError, ValueError, TypeError, IndexError):
             print("Could not read job file.")
             traceback.print_exc()
             return
-
         try:
-            print("Closing dask cluster....")
-            client = Client(address=scheduler_address, timeout=30)
-            client.shutdown()
-            client.close()
-        except Exception:
-            print(f"Dask cluster at: {scheduler_address} is already closed.")
-
+            print("Closing Dask cluster....")
+            with Client(address=scheduler_address, timeout=30) as client:
+                client.shutdown()
+        except (OSError, RuntimeError) as e:
+            print(f"Could not close Dask cluster at {scheduler_address}: {e}")
         time.sleep(1)
         print(f"Attempting to terminate main PID: {main_pid}")
         terminate_process_and_children(main_pid)
-
         print("Dropping caches...")
-        drop_cache(msdir)
-        drop_cache(workdir)
-        drop_cache(outdir)
-        drop_cache(cachedir)
+        for directory in (msdir, workdir, outdir, cachedir):
+            drop_cache(directory)
+        os.remove(jobfile_name)
         print("Cleanup complete.")
-        os.system(f"rm -rf {jobfile_name}")
-        return
-    except Exception:
+    except (OSError, RuntimeError, ValueError, TypeError, psutil.Error):
         print(f"Error in killing P-AIRCARS job: {jobid}")
         traceback.print_exc()
         return
@@ -124,42 +118,41 @@ def kill_slurmscheduler(jobid):
         cachedir = f"{get_datadir()}/{username}"
         os.makedirs(cachedir, exist_ok=True)
         jobfile_name = f"{cachedir}/main_pids_{jobid}.txt"
-        if os.path.exists(jobfile_name) is False:
-            print(f"No P-AIRCARS job information available for job ID; {jobfile_name}")
+        if not os.path.exists(jobfile_name):
+            print(f"No P-AIRCARS job information available for job ID: {jobid}")
             return
         try:
-            results = np.loadtxt(jobfile_name, dtype="str", unpack=True)
+            results = np.loadtxt(jobfile_name, dtype=str, unpack=True)
             main_jobid = int(results[1])
             scheduler_address = str(results[2])
             msdir = str(results[3])
             workdir = str(results[4])
             outdir = str(results[5])
-        except Exception:
+        except (OSError, ValueError, TypeError, IndexError):
             print("Could not read job file.")
             traceback.print_exc()
             return
-
         try:
-            print("Closing dask cluster....")
-            client = Client(address=scheduler_address, timeout=30)
-            client.shutdown()
-            client.close()
-        except Exception:
-            print(f"Dask cluster at: {scheduler_address} is already closed.")
+            print("Closing Dask cluster....")
+            with Client(address=scheduler_address, timeout=30) as client:
+                client.shutdown()
+        except (OSError, RuntimeError) as e:
+            print(f"Could not close Dask cluster at {scheduler_address}: {e}")
         time.sleep(1)
-
-        print(f"Attempting to terminate main slurm jobid: {main_jobid}")
-        subprocess.run(["scancel", f"{main_jobid}"])
-
+        print(f"Attempting to terminate main SLURM job ID: {main_jobid}")
+        subprocess.run(["scancel", str(main_jobid)], check=True)
         print("Dropping caches...")
-        drop_cache(msdir)
-        drop_cache(workdir)
-        drop_cache(outdir)
-        drop_cache(cachedir)
+        for directory in (msdir, workdir, outdir, cachedir):
+            drop_cache(directory)
+        os.remove(jobfile_name)
         print("Cleanup complete.")
-        os.system(f"rm -rf {jobfile_name}")
-        return
-    except Exception:
+    except (
+        OSError,
+        RuntimeError,
+        ValueError,
+        TypeError,
+        subprocess.CalledProcessError,
+    ):
         print(f"Error in killing P-AIRCARS job: {jobid}")
         traceback.print_exc()
         return

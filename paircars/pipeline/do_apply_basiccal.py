@@ -1,31 +1,33 @@
-import logging
-import numpy as np
 import argparse
-import traceback
-import time
 import glob
-import sys
+import logging
 import os
-from casatools import table, msmetadata
-from dask import delayed
+import sys
+import time
+import traceback
+
+import numpy as np
 from astropy.io import fits
+from casatools import msmetadata, table
+from dask import delayed
+
 from paircars.utils.basic_utils import (
-    suppress_output,
-    print_banner,
     capture_all_output,
+    print_banner,
+    suppress_output,
 )
 from paircars.utils.calibration import get_nearest_bandpass_table, get_quartical_soltype
 from paircars.utils.logger_utils import (
     SmartDefaultsHelpFormatter,
     clean_shutdown,
-    init_logger,
     get_logger_safe,
+    init_logger,
 )
-from paircars.utils.mwa_utils import get_ncoarse
 from paircars.utils.ms_metadata import check_datacolumn_valid
+from paircars.utils.mwa_utils import get_ncoarse
 from paircars.utils.proc_manage_utils import (
-    scale_worker_and_wait,
     get_local_dask_cluster,
+    scale_worker_and_wait,
 )
 from paircars.utils.resource_utils import drop_cache, limit_threads
 from paircars.utils.udocker_utils import run_quartical
@@ -99,7 +101,7 @@ def applysol(
     mem_limit = abs(mem_limit)
 
     with limit_threads(n_threads=n_threads):
-        from casatasks import applycal, flagdata, split, clearcal
+        from casatasks import applycal, clearcal, flagdata, split
 
     if soltype == "basic":
         check_file = "/.applied_sol"

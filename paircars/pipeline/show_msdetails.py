@@ -1,7 +1,9 @@
 import argparse
-import sys
 import os
+import sys
+
 from casatasks import listobs
+
 from paircars.utils.resource_utils import drop_cache
 
 

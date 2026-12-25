@@ -1,17 +1,18 @@
+import getpass
 import os
+import signal
+import socket
 import subprocess
 import time
-import socket
-import signal
-import toml
 import traceback
+
 import numpy as np
-import getpass
+import toml
 from dotenv import load_dotenv
+
 from .basic_utils import get_datadir
 from .killjob_utils import kill_port
-from .udocker_utils import run_postgres, kill_postgres
-
+from .udocker_utils import kill_postgres, run_postgres
 
 # === CONFIG ===
 username = getpass.getuser()

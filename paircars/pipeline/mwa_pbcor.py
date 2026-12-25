@@ -1,19 +1,21 @@
-import logging
-import numpy as np
 import argparse
-import warnings
-import time
 import glob
-import sys
+import logging
 import os
 import subprocess
+import sys
+import time
 import traceback
+import warnings
+
+import numpy as np
 from astropy.io import fits
 from astropy.wcs import FITSFixedWarning
 from dask import delayed
+
 from paircars.utils.basic_utils import (
-    print_banner,
     capture_all_output,
+    print_banner,
     timestamp_to_mjdsec,
 )
 from paircars.utils.image_utils import (
@@ -22,20 +24,20 @@ from paircars.utils.image_utils import (
 from paircars.utils.logger_utils import (
     SmartDefaultsHelpFormatter,
     clean_shutdown,
-    init_logger,
     get_logger_safe,
+    init_logger,
 )
 from paircars.utils.mwa_utils import freq_to_MWA_coarse
 from paircars.utils.proc_manage_utils import (
-    scale_worker_and_wait,
     get_local_dask_cluster,
+    scale_worker_and_wait,
 )
 from paircars.utils.resource_utils import drop_cache
 from paircars.utils.sunpos_utils import (
-    determine_quiet_disk,
     cal_apparent_solarcenter,
-    shift_solarcenter_to_imagecenter,
+    determine_quiet_disk,
     interpolate_apparent_solar_center,
+    shift_solarcenter_to_imagecenter,
 )
 
 logging.getLogger("distributed").setLevel(logging.CRITICAL)

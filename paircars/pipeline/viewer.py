@@ -1,30 +1,31 @@
-import ctypes
-import platform
-import os
-import sys
 import argparse
-import numpy as np
-import logging
-import traceback
-import glob
+import ctypes
 import getpass
+import glob
+import logging
+import os
+import platform
+import sys
+import traceback
+
+import numpy as np
+from PyQt5.QtCore import QObject, Qt, QTimer, pyqtSignal
+from PyQt5.QtGui import QTextCursor
 from PyQt5.QtWidgets import (
     QApplication,
-    QWidget,
-    QVBoxLayout,
+    QGridLayout,
+    QHBoxLayout,
     QListWidget,
     QListWidgetItem,
+    QSizeGrip,
     QSplitter,
     QTabWidget,
-    QSizeGrip,
-    QHBoxLayout,
-    QGridLayout,
     QTextEdit,
+    QVBoxLayout,
+    QWidget,
 )
-from PyQt5.QtCore import Qt, QTimer, pyqtSignal, QObject
-from PyQt5.QtGui import QTextCursor
-from watchdog.observers import Observer
 from watchdog.events import FileSystemEventHandler
+from watchdog.observers import Observer
 
 LOG_DIR = None
 POSIX_FADV_DONTNEED = 4

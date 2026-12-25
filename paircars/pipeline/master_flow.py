@@ -1,29 +1,50 @@
-import sys
-import traceback
-import time
+import argparse
+import contextlib
+import getpass
 import glob
+import logging
 import os
 import socket
-import requests
-import getpass
-import contextlib
-import numpy as np
-import argparse
-import logging
-from casatools import msmetadata
-from astropy.io import fits
+import sys
+import time
+import traceback
 from datetime import datetime as dt
 from multiprocessing import Event
+
+import numpy as np
+import requests
+from astropy.io import fits
+from casatools import msmetadata
 from dask.distributed import get_client
 from prefect import flow
 from prefect.context import get_run_context
-from prefect_dask.task_runners import DaskTaskRunner
-from prefect.settings import get_current_settings
 from prefect.futures import wait
+from prefect.settings import get_current_settings
+from prefect_dask.task_runners import DaskTaskRunner
+
+from paircars.clusterutils.slurm_cluster import (
+    get_slurm_dask_cluster,
+    is_slurm_job,
+)
+from paircars.data.sendmail import (
+    send_paircars_notification as send_notification,
+)
+from paircars.pipeline.flows import (
+    applysol_subflow,
+    basic_cal_subflow,
+    imaging_subflow,
+    selfcal_subflow,
+)
+from paircars.pipeline.init_data import init_paircars_data
+from paircars.pipeline.tasks import (
+    run_ds_jobs,
+    run_make_msplot,
+    send_task_notification,
+)
 from paircars.utils.basic_utils import (
+    get_gpstime_to_date,
     internet_available,
     print_banner,
-    get_gpstime_to_date,
 )
 from paircars.utils.calibration import (
     calc_bw_smearing_freqwidth,
@@ -35,49 +56,30 @@ from paircars.utils.flagging import do_flag_backup
 from paircars.utils.logger_utils import (
     SmartDefaultsHelpFormatter,
     clean_shutdown,
+    generate_password,
+    get_emails,
+    get_logger_safe,
     get_remote_logger_link,
     get_remote_logger_password,
-    get_emails,
     init_logger,
-    generate_password,
-    get_logger_safe,
 )
 from paircars.utils.mwa_utils import (
-    get_ncoarse,
-    get_MWA_OBSID,
     download_MWA_metafits,
     get_MWA_coarse_chan,
-)
-from paircars.utils.proc_manage_utils import (
-    get_jobid,
-    save_main_process_info,
-    scale_worker_and_wait,
-    get_local_dask_cluster,
-    get_scheduler_name,
-)
-from paircars.utils.resource_utils import drop_cache
-from paircars.data.sendmail import (
-    send_paircars_notification as send_notification,
-)
-from paircars.clusterutils.slurm_cluster import (
-    get_slurm_dask_cluster,
-    is_slurm_job,
+    get_MWA_OBSID,
+    get_ncoarse,
 )
 from paircars.utils.prefect_logger_utils import (
     start_flow_log_saver,
 )
-from paircars.pipeline.init_data import init_paircars_data
-from paircars.pipeline.tasks import run_ds_jobs
-from paircars.pipeline.flows import (
-    basic_cal_subflow,
-    selfcal_subflow,
-    applysol_subflow,
-    imaging_subflow,
+from paircars.utils.proc_manage_utils import (
+    get_jobid,
+    get_local_dask_cluster,
+    get_scheduler_name,
+    save_main_process_info,
+    scale_worker_and_wait,
 )
-from paircars.pipeline.tasks import (
-    send_task_notification,
-    run_make_msplot,
-)
+from paircars.utils.resource_utils import drop_cache
 
 logging.getLogger("distributed").setLevel(logging.CRITICAL)
 logging.getLogger("distributed.worker").setLevel(logging.CRITICAL)

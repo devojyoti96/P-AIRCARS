@@ -1,11 +1,13 @@
-import psutil
 import argparse
-import traceback
+import getpass
 import glob
-import sys
 import os
 import subprocess
-import getpass
+import sys
+import traceback
+
+import psutil
+
 from paircars.utils.basic_utils import get_datadir, print_banner
 from paircars.utils.logger_utils import SmartDefaultsHelpFormatter
 from paircars.utils.proc_manage_utils import get_scheduler_name

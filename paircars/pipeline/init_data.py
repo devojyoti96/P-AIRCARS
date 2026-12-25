@@ -1,36 +1,37 @@
-import logging
-import psutil
 import argparse
-import requests
-import sys
-import os
 import getpass
+import logging
+import os
+import sys
 import time
 from datetime import datetime as dt
+
+import psutil
+import requests
 from parfive import Downloader
+
 from paircars.utils.basic_utils import (
-    create_datadir,
-    get_datadir,
-    get_cachedir,
     check_port_status,
+    create_datadir,
+    get_cachedir,
+    get_datadir,
     get_free_port,
 )
+from paircars.utils.killjob_utils import kill_port
 from paircars.utils.logger_utils import SmartDefaultsHelpFormatter, generate_password
 from paircars.utils.prefect_setup_utils import start_prefect_server, stop_prefect_server
-from paircars.utils.resource_utils import has_space
 from paircars.utils.proc_manage_utils import get_scheduler_name
+from paircars.utils.resource_utils import has_space
 from paircars.utils.udocker_utils import (
     init_udocker,
-    initialize_wsclean_container,
+    initialize_breizorro_container,
+    initialize_hyperbeam_container,
+    initialize_hyperdrive_container,
+    initialize_postgres_container,
     initialize_quartical_container,
     initialize_shadems_container,
-    initialize_hyperdrive_container,
-    initialize_hyperbeam_container,
-    initialize_postgres_container,
-    initialize_breizorro_container,
+    initialize_wsclean_container,
 )
-from paircars.utils.killjob_utils import kill_port
-
 
 logging.getLogger("distributed").setLevel(logging.ERROR)
 logging.getLogger("tornado.application").setLevel(logging.CRITICAL)

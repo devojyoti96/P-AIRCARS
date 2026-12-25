@@ -1,16 +1,15 @@
-import numpy as np
-import os
 import copy
-import time
+import os
 import socket
-import stat
-import tempfile
 import sys
-import astropy.units as u
-from io import StringIO
-from astropy.time import Time
-from astropy.coordinates import Angle
+import time
 from contextlib import contextmanager
+from io import StringIO
+
+import astropy.units as u
+import numpy as np
+from astropy.coordinates import Angle
+from astropy.time import Time
 
 
 ##########################
@@ -66,50 +65,13 @@ def check_permission(path):
     Returns
     -------
     bool
-        Whether hand permission or not
+        Whether has permission or not
     """
-    if path is None or path == "" or not os.path.exists(path):
+    if not path:
+        print("No path is given.")
         return False
     print(f"Checking permission for: {path}")
-    ###########################
-    # READ TEST
-    ###########################
-    try:
-        if os.path.isfile(path):
-            with open(path, "rb") as f:
-                f.read(1)
-        elif os.path.isdir(path):
-            os.listdir(path)
-        else:
-            return False
-    except Exception:
-        return False
-    ###########################
-    # WRITE TEST
-    ###########################
-    try:
-        if os.path.isfile(path):
-            with open(path, "a"):
-                pass
-        elif os.path.isdir(path):
-            with tempfile.NamedTemporaryFile(dir=path, delete=True):
-                pass
-    except Exception:
-        return False
-    ###########################
-    # EXECUTE TEST
-    ###########################
-    try:
-        if os.path.isdir(path):
-            if not os.access(path, os.X_OK):
-                return False
-        elif os.path.isfile(path):
-            mode = os.stat(path).st_mode
-            if not (mode & stat.S_IXUSR):
-                return False
-    except Exception:
-        return False
-    return True
+    return bool(path) and os.access(path, os.R_OK | os.W_OK | os.X_OK)
 
 
 @contextmanager
@@ -117,16 +79,22 @@ def suppress_output():
     """
     Supress CASA terminal output
     """
+    sys.stdout.flush()
+    sys.stderr.flush()
     with open(os.devnull, "w") as fnull:
         old_stdout = os.dup(1)
         old_stderr = os.dup(2)
-        os.dup2(fnull.fileno(), 1)
-        os.dup2(fnull.fileno(), 2)
         try:
+            os.dup2(fnull.fileno(), 1)
+            os.dup2(fnull.fileno(), 2)
             yield
         finally:
+            sys.stdout.flush()
+            sys.stderr.flush()
             os.dup2(old_stdout, 1)
             os.dup2(old_stderr, 2)
+            os.close(old_stdout)
+            os.close(old_stderr)
 
 
 def get_cachedir():
@@ -157,7 +125,6 @@ def create_datadir(datadir=""):
     os.chmod(datadir, 0o755)
     with open(f"{cachedir}/paircarspipe_data_dir.txt", "w") as f:
         f.write(str(datadir) + "\n")
-    return
 
 
 def get_datadir():
@@ -574,43 +541,27 @@ def timestamp_to_mjdsec(timestamp, date_format=0):
     float
         Return correspondong MJD second of the day
     """
-    import julian
     from datetime import datetime as dt
 
-    if date_format == 0:
-        try:
-            timestamp_datetime = dt.strptime(timestamp, "%Y/%m/%d/%H:%M:%S.%f")
-        except BaseException:
-            timestamp_datetime = dt.strptime(timestamp, "%Y/%m/%d/%H:%M:%S")
-    elif date_format == 1:
-        try:
-            timestamp_datetime = dt.strptime(timestamp, "%Y-%m-%dT%H:%M:%S.%f")
-        except BaseException:
-            timestamp_datetime = dt.strptime(timestamp, "%Y-%m-%dT%H:%M:%S")
-    elif date_format == 2:
-        try:
-            timestamp_datetime = dt.strptime(timestamp, "%Y-%m-%d %H:%M:%S.%f")
-        except BaseException:
-            timestamp_datetime = dt.strptime(timestamp, "%Y-%m-%d %H:%M:%S")
-    elif date_format == 3:
-        try:
-            timestamp_datetime = dt.strptime(timestamp, "%Y_%m_%d_%H_%M_%S.%f")
-        except BaseException:
-            timestamp_datetime = dt.strptime(timestamp, "%Y_%m_%d_%H_%M_%S")
-    elif date_format == 4:
-        try:
-            timestamp_datetime = dt.strptime(timestamp, "%Y%m%d%H%M%S.%f")
-        except BaseException:
-            timestamp_datetime = dt.strptime(timestamp, "%Y%m%d%H%M%S")
-    else:
-        print("No proper format of timestamp.\n")
-        return
-    mjd = float(
-        "{: .2f}".format(
-            (julian.to_jd(timestamp_datetime) - 2400000.5) * (24.0 * 3600.0)
-        )
+    import julian
+    formats = {
+        0: "%Y/%m/%d/%H:%M:%S",
+        1: "%Y-%m-%dT%H:%M:%S",
+        2: "%Y-%m-%d %H:%M:%S",
+        3: "%Y_%m_%d_%H_%M_%S",
+        4: "%Y%m%d%H%M%S",
+    }
+    if date_format not in formats:
+        raise ValueError(f"Invalid date format: {date_format}")
+    fmt = formats[date_format]
+    try:
+        timestamp_datetime = dt.strptime(timestamp, fmt + ".%f")
+    except ValueError:
+        timestamp_datetime = dt.strptime(timestamp, fmt)
+    return round(
+        (julian.to_jd(timestamp_datetime) - 2400000.5) * 86400.0,
+        2,
     )
-    return mjd
 
 
 def mjdsec_to_timestamp(mjdsec, str_format=0):
@@ -639,27 +590,15 @@ def mjdsec_to_timestamp(mjdsec, str_format=0):
     hhmmss = qa.time(today["m0"], prec=8)[0]
     date = qa.splitdate(today["m0"])
     qa.done()
+    year = date["year"]
+    month = date["month"]
+    day = date["monthday"]
     if str_format == 0:
-        utcstring = "%s-%02d-%02dT%s" % (
-            date["year"],
-            date["month"],
-            date["monthday"],
-            hhmmss,
-        )
+        utcstring = f"{year:04d}-{month:02d}-{day:02d}T{hhmmss}"
     elif str_format == 1:
-        utcstring = "%s/%02d/%02d/%s" % (
-            date["year"],
-            date["month"],
-            date["monthday"],
-            hhmmss,
-        )
+        utcstring = f"{year:04d}/{month:02d}/{day:02d}/{hhmmss}"
     else:
-        utcstring = "%s-%02d-%02d %s" % (
-            date["year"],
-            date["month"],
-            date["monthday"],
-            hhmmss,
-        )
+        utcstring = f"{year:04d}-{month:02d}-{day:02d} {hhmmss}"
     return utcstring
 
 
@@ -684,5 +623,5 @@ def get_gpstime_to_date(gpstime):
         date = t.to_datetime().strftime("%Y%m%d")
         time = t.to_datetime().strftime("%H%M%S%f")[:8]
         return date, time
-    except Exception:
+    except (ValueError, TypeError):
         return None, None

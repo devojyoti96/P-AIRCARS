@@ -1,20 +1,22 @@
+import argparse
+import glob
 import os
+import sys
 import time
 import traceback
 import warnings
-import argparse
-import sys
-import glob
+
 import numpy as np
-from numpy.linalg import inv
-from astropy.io import fits
 from astropy.coordinates import EarthLocation
+from astropy.io import fits
+from numpy.linalg import inv
+
 from paircars.utils.basic_utils import get_datadir
 from paircars.utils.mwapb_utils import (
-    get_azza_from_fits,
-    get_IQUV,
-    get_inst_pols,
     B2IQUV,
+    get_azza_from_fits,
+    get_inst_pols,
+    get_IQUV,
     get_jones_array,
 )
 from paircars.utils.selfcal_utils import correct_leakage

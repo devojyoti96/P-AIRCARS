@@ -1,15 +1,17 @@
+import argparse
+import getpass
+import logging
+import os
 import secrets
 import string
-import logging
-import argparse
-import requests
 import time
-import os
-import getpass
-import urllib.request
 import urllib.error
+import urllib.request
+
+import requests
 from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
+
 from .basic_utils import get_cachedir, suppress_output
 
 

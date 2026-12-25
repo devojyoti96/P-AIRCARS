@@ -1,11 +1,13 @@
-import sys
-import h5py
-import time
-import os
 import argparse
+import os
+import sys
+import time
 import traceback
+
+import h5py
 import numpy as np
 from scipy.interpolate import CubicSpline
+
 from paircars.utils.logger_utils import SmartDefaultsHelpFormatter
 
 # This script is originally developed by, Puja Majee (NCRA-TIFR), with Devojyoti Kansabanik.

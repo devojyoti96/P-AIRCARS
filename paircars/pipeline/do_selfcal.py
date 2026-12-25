@@ -1,68 +1,70 @@
-import logging
-import numpy as np
 import argparse
-import time
-import sys
+import logging
 import os
+import sys
+import time
+from functools import partial
+
+import numpy as np
+from astropy.io import fits
 from casatools import msmetadata
 from dask import delayed
-from functools import partial
-from astropy.io import fits
+
 from paircars.utils.basic_utils import (
+    print_banner,
     suppress_output,
     weighted_mean,
-    print_banner,
 )
-from paircars.utils.casatasks import transfer_cor_to_data
 from paircars.utils.calibration import (
     get_caltable_metadata,
     get_quartical_table_metadata,
     multiply_quartical_tables,
 )
+from paircars.utils.casatasks import transfer_cor_to_data
 from paircars.utils.flagging import (
-    get_unflagged_antennas,
     get_chans_flag,
     get_times_flag,
+    get_unflagged_antennas,
 )
 from paircars.utils.imaging import (
-    calc_field_of_view,
     calc_cellsize,
-    get_fft_size,
-    calc_sun_dia,
-    get_optimal_image_interval,
+    calc_field_of_view,
     calc_multiscale_scales,
+    calc_sun_dia,
+    get_fft_size,
     get_multiscale_bias,
+    get_optimal_image_interval,
 )
 from paircars.utils.logger_utils import (
     SmartDefaultsHelpFormatter,
     clean_shutdown,
     create_logger,
-    init_logger,
     get_logger_safe,
+    init_logger,
 )
 from paircars.utils.ms_metadata import (
     check_datacolumn_valid,
 )
 from paircars.utils.mwa_utils import (
     freq_to_MWA_coarse,
-    get_MWA_OBSID,
     get_MWA_coarse_chan,
+    get_MWA_OBSID,
     get_selfcal_uvrange,
 )
 from paircars.utils.proc_manage_utils import (
-    scale_worker_and_wait,
     get_local_dask_cluster,
+    scale_worker_and_wait,
 )
 from paircars.utils.resource_utils import drop_cache, limit_threads
 from paircars.utils.selfcal_utils import (
+    leakage_fitting,
     quiet_sun_selfcal,
     selfcal_round,
-    leakage_fitting,
 )
 from paircars.utils.udocker_utils import (
     check_udocker_container,
-    initialize_wsclean_container,
     initialize_quartical_container,
+    initialize_wsclean_container,
 )
 
 logging.getLogger("distributed").setLevel(logging.CRITICAL)
@@ -164,7 +166,7 @@ def do_selfcal(
     mem = abs(mem)
 
     with limit_threads(n_threads=ncpu):
-        from casatasks import split, flagmanager
+        from casatasks import flagmanager, split
 
     sub_observer = None
     intlogger, logfile = create_logger(
@@ -873,7 +875,7 @@ def do_polselfcal(
     mem = abs(mem)
 
     with limit_threads(n_threads=ncpu):
-        from casatasks import split, flagdata
+        from casatasks import flagdata, split
 
     sub_observer = None
     pollogger, logfile = create_logger(

@@ -1,56 +1,58 @@
-import traceback
 import glob
+import logging
 import os
 import time
-import logging
+import traceback
+from multiprocessing import Event
+
 import numpy as np
-from prefect import flow
 from astropy.io import fits
 from casatools import msmetadata
+from prefect import flow
+from prefect.context import get_run_context
 from prefect.futures import wait
+
+from paircars.pipeline.tasks import (
+    run_apply_basiccal_sol,
+    run_apply_pbcor,
+    run_apply_selfcal_sol,
+    run_basic_cal_jobs,
+    run_flag,
+    run_image_compression,
+    run_imaging_jobs,
+    run_imaging_products,
+    run_import_model,
+    run_make_overlay,
+    run_selfcal_jobs,
+    run_solar_siderealcor_jobs,
+    run_target_split_jobs,
+    send_task_notification,
+)
 from paircars.utils.basic_utils import (
-    print_banner,
     internet_available,
+    print_banner,
 )
 from paircars.utils.calibration import (
-    interpolate_bpass,
-    interpolate_quartical,
     get_caltable_metadata,
     get_quartical_table_metadata,
+    interpolate_bpass,
+    interpolate_quartical,
     scale_bandpass,
 )
 from paircars.utils.flagging import get_chans_flag
-from paircars.utils.mwa_ploting_utils import (
-    plot_caltable_diagnostics,
-    plot_quartical_tables,
-    plot_hpc_collage,
-)
-from paircars.utils.mwa_utils import freq_to_MWA_coarse, get_MWA_coarse_chan
-from paircars.utils.ms_metadata import check_datacolumn_valid
 from paircars.utils.image_utils import filter_images
-from paircars.pipeline.tasks import (
-    run_target_split_jobs,
-    run_flag,
-    run_import_model,
-    run_basic_cal_jobs,
-    run_apply_basiccal_sol,
-    run_solar_siderealcor_jobs,
-    run_selfcal_jobs,
-    run_apply_selfcal_sol,
-    run_imaging_jobs,
-    run_apply_pbcor,
-    run_make_overlay,
-    run_image_compression,
-    run_imaging_products,
-    send_task_notification,
-)
-from prefect.context import get_run_context
-from multiprocessing import Event
-from paircars.utils.prefect_logger_utils import start_flow_log_saver
 from paircars.utils.logger_utils import (
     clean_shutdown,
     init_logger,
 )
+from paircars.utils.ms_metadata import check_datacolumn_valid
+from paircars.utils.mwa_ploting_utils import (
+    plot_caltable_diagnostics,
+    plot_hpc_collage,
+    plot_quartical_tables,
+)
+from paircars.utils.mwa_utils import freq_to_MWA_coarse, get_MWA_coarse_chan
+from paircars.utils.prefect_logger_utils import start_flow_log_saver
 
 logging.getLogger("distributed").setLevel(logging.CRITICAL)
 logging.getLogger("distributed.worker").setLevel(logging.CRITICAL)

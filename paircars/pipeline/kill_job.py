@@ -1,11 +1,12 @@
 import argparse
 import sys
-from paircars.utils.proc_manage_utils import get_scheduler_name
-from paircars.utils.logger_utils import SmartDefaultsHelpFormatter
+
 from paircars.utils.killjob_utils import (
     kill_localscheduler,
     kill_slurmscheduler,
 )
+from paircars.utils.logger_utils import SmartDefaultsHelpFormatter
+from paircars.utils.proc_manage_utils import get_scheduler_name
 
 
 def kill_paircarsjob():

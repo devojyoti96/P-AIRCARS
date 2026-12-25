@@ -1,58 +1,60 @@
-import astropy.units as u
-import logging
-import numpy as np
-import warnings
 import glob
-import requests
+import logging
 import os
 import traceback
-import matplotlib
+import warnings
+
+import astropy.units as u
 import imageio.v2 as imageio
+import matplotlib
+import numpy as np
+import requests
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt
-import matplotlib.ticker as ticker
-import matplotlib.dates as mdates
-from matplotlib.gridspec import GridSpec
+from collections import namedtuple
 from datetime import datetime
-from sunpy.net import Fido, attrs as a
-from sunpy.map import Map
-from sunpy.timeseries import TimeSeries
-from aiapy.calibrate import update_pointing, register, correct_degradation
-from astropy.visualization import ImageNormalize, PowerStretch, LogStretch
-from astropy.io import fits
-from astropy.time import Time
-from astropy.coordinates import SkyCoord, solar_system_ephemeris
-from astropy.wcs import FITSFixedWarning
-from astropy.io.fits.verify import VerifyWarning
-from casatools import msmetadata
 from datetime import datetime as dt
+
+import matplotlib.dates as mdates
+import matplotlib.pyplot as plt
+from aiapy.calibrate import correct_degradation, register, update_pointing
+from astropy.coordinates import SkyCoord, solar_system_ephemeris
+from astropy.io import fits
+from astropy.io.fits.verify import VerifyWarning
+from astropy.time import Time
+from astropy.visualization import ImageNormalize, LogStretch, PowerStretch
+from astropy.wcs import FITSFixedWarning
+from casatools import msmetadata
+from daskms.experimental.zarr import xds_from_zarr
+from matplotlib import cm, ticker
+from matplotlib.colors import ListedColormap
+from matplotlib.gridspec import GridSpec
 from PIL import Image
 from sunpy.coordinates import SphericalScreen, frames, sun
-from matplotlib.colors import ListedColormap
-from matplotlib import cm
-from sunpy.map import make_fitswcs_header
-from collections import namedtuple
-from daskms.experimental.zarr import xds_from_zarr
+from sunpy.map import Map, make_fitswcs_header
+from sunpy.net import Fido
+from sunpy.net import attrs as a
+from sunpy.timeseries import TimeSeries
+
 from .basic_utils import (
-    mjdsec_to_timestamp,
-    timestamp_to_mjdsec,
     get_datadir,
     interpolate_nans,
+    mjdsec_to_timestamp,
+    timestamp_to_mjdsec,
 )
+from .calibration import get_quartical_soltype
 from .image_utils import calc_solar_image_stat, cutout_image
 from .ms_metadata import (
-    get_ms_scan_size,
     check_datacolumn_valid,
+    get_ms_scan_size,
     get_ms_scans,
 )
 from .resource_utils import drop_cache
 from .udocker_utils import (
-    run_shadems,
     check_udocker_container,
     initialize_wsclean_container,
+    run_shadems,
 )
-from .calibration import get_quartical_soltype
 
 warnings.simplefilter("ignore", VerifyWarning)
 warnings.simplefilter("ignore", category=FITSFixedWarning)
@@ -65,7 +67,7 @@ logging.getLogger("reproject.common").setLevel(logging.WARNING)
 datadir = get_datadir()
 try:
     solar_system_ephemeris.set(f"{datadir}/de440s")
-except Exception:
+except (OSError, ValueError, ImportError, RuntimeError):
     solar_system_ephemeris.set("builtin")
 
 
@@ -214,7 +216,7 @@ def plot_ms_diagnostics(
         else:
             print("No plot is made.")
             return 1, []
-    except Exception:
+    except (OSError, RuntimeError, ValueError, TypeError, IndexError):
         traceback.print_exc()
     finally:
         drop_cache(msname)
@@ -251,7 +253,6 @@ def plot_quartical_tables(caltables, output_prefix, ncols=3, nrows=3):
             soltypes = get_quartical_soltype(caltable)
             if len(soltypes) == 0:
                 print("No solution is present. Not performing interpolation.")
-                pass
             else:
                 soltype = soltypes[0]
                 gains = xds_from_zarr(f"{caltable}::{soltype}")
@@ -363,7 +364,7 @@ def plot_quartical_tables(caltables, output_prefix, ncols=3, nrows=3):
                     os.system(f"rm -rf {outpng}")
                 output_pdfs.append(output_pdf)
         return 0, output_pdfs
-    except Exception:
+    except (OSError, RuntimeError, ValueError, TypeError, IndexError, KeyError, AttributeError):
         traceback.print_exc()
         return 1, []
 
@@ -378,11 +379,13 @@ def plot_G_jones_time_vs_gain(
     pols,
     prefix,
     output_prefix,
-    quantities=["amp", "phase"],
+    quantities=None,
 ):
     """
     Plot time vs. gain
     """
+    if quantities is None:
+        quantities = ["amp", "phase"]
     plots_per_fig = ncols * nrows
     max_ant = np.nanmax(np.array(all_ants))
     plots_per_fig = min(max_ant, ncols * nrows)
@@ -484,12 +487,14 @@ def plot_B_jones_freq_vs_gain(
     pols,
     prefix,
     output_prefix,
-    quantities=["amp", "phase"],
+    quantities=None,
     plot_all_ants=True,
 ):
     """
     Plot freq vs. gain
     """
+    if quantities is None:
+        quantities = ["amp", "phase"]
     plots_per_fig = ncols * nrows
     if plot_all_ants:
         max_ant = np.nanmax(np.array(all_ants))
@@ -596,7 +601,7 @@ def plot_B_jones_freq_vs_gain(
 
 
 def plot_caltable_diagnostics(
-    caltables, outfile_prefix, quantities=["amp", "phase"], plot_all_ants=True
+    caltables, outfile_prefix, quantities=None, plot_all_ants=True
 ):
     """
     Plot diagonistic plot of casa caltables
@@ -621,6 +626,8 @@ def plot_caltable_diagnostics(
     """
     from casatools import table
 
+    if quantities is None:
+        quantities = ["amp", "phase"]
     pols = ["X", "Y"]
     ncols = 3
     nrows = 3
@@ -696,7 +703,7 @@ def plot_caltable_diagnostics(
             print(f"{final_cal_type} is not implemented.")
             output_pdfs = []
         return 0, output_pdfs
-    except Exception:
+    except (OSError, RuntimeError, ValueError, TypeError, IndexError, KeyError):
         traceback.print_exc()
         return 1, []
     finally:
@@ -723,9 +730,9 @@ def get_mwamap(fits_image, pol="I", do_sharpen=False):
     sunpy.map
         Sunpy map
     """
+    from astropy.coordinates import EarthLocation
     from scipy.ndimage import gaussian_filter
     from sunpy.map import make_fitswcs_header
-    from astropy.coordinates import EarthLocation
 
     logging.getLogger("sunpy").setLevel(logging.ERROR)
 
@@ -771,7 +778,7 @@ def get_mwamap(fits_image, pol="I", do_sharpen=False):
         frequency = ""
     try:
         mwa_header["BUNIT"]
-    except BaseException:
+    except KeyError:
         pass
     obstime = Time(mwa_header["date-obs"])
     mwapos = EarthLocation(lat=MWALAT * u.deg, lon=MWALON * u.deg, height=MWAALT * u.m)
@@ -811,7 +818,7 @@ def get_mwamap(fits_image, pol="I", do_sharpen=False):
     return mwa_map_rotate
 
 
-def save_in_hpc(fits_image, outdir="", xlim=[], ylim=[]):
+def save_in_hpc(fits_image, outdir="", xlim=None, ylim=None):
     """
     Save solar image in helioprojective coordinates
 
@@ -831,6 +838,10 @@ def save_in_hpc(fits_image, outdir="", xlim=[], ylim=[]):
     str
         FITS image in helioprojective coordinate
     """
+    if ylim is None:
+        ylim = []
+    if xlim is None:
+        xlim = []
     warnings.filterwarnings("ignore")
     logging.getLogger("sunpy").setLevel(logging.ERROR)
     fits_header = fits.getheader(fits_image)
@@ -924,13 +935,13 @@ def save_in_hpc(fits_image, outdir="", xlim=[], ylim=[]):
 def plot_in_hpc_full_stokes(
     fits_image,
     draw_limb=False,
-    extensions=["png"],
-    outdirs=[],
-    plot_range=[],
+    extensions=None,
+    outdirs=None,
+    plot_range=None,
     power=0.5,
-    xlim=[-3200, 3200],
-    ylim=[-3200, 3200],
-    contour_levels=[],
+    xlim=None,
+    ylim=None,
+    contour_levels=None,
     showgui=False,
 ):
     """
@@ -971,7 +982,18 @@ def plot_in_hpc_full_stokes(
         I, Q, U and V.
     """
     from matplotlib.patches import Ellipse, Rectangle
-
+    if contour_levels is None:
+        contour_levels = []
+    if ylim is None:
+        ylim = [-3200, 3200]
+    if xlim is None:
+        xlim = [-3200, 3200]
+    if plot_range is None:
+        plot_range = []
+    if outdirs is None:
+        outdirs = []
+    if extensions is None:
+        extensions = ["png"]
     warnings.filterwarnings("ignore")
     logging.getLogger("sunpy").setLevel(logging.ERROR)
     if showgui:
@@ -993,13 +1015,14 @@ def plot_in_hpc_full_stokes(
                 fits_image,
                 pol=pol,
             )
-        except Exception as exc:
-            logging.warning(
+        except (OSError, RuntimeError, ValueError, TypeError, IndexError, KeyError, AttributeError) as exc:
+            print(
                 "Could not load Stokes %s from %s: %s",
                 pol,
                 fits_image,
                 exc,
             )
+            traceback.print_exc()
             stokes_maps[pol] = None
             return
 
@@ -1031,12 +1054,13 @@ def plot_in_hpc_full_stokes(
                 bottom_left,
                 top_right=top_right,
             )
-        except Exception as exc:
-            logging.warning(
+        except (ValueError, TypeError, IndexError, RuntimeError) as exc:
+            print(
                 "Could not crop Stokes %s: %s",
                 pol,
                 exc,
             )
+            traceback.print_exc()
             cropped_maps[pol] = None
 
     fig = plt.figure(figsize=(15, 12))
@@ -1298,13 +1322,13 @@ def plot_in_hpc_full_stokes(
 def plot_in_hpc(
     fits_image,
     draw_limb=False,
-    extensions=["png"],
-    outdirs=[],
-    plot_range=[],
+    extensions=None,
+    outdirs=None,
+    plot_range=None,
     power=0.5,
-    xlim=[-3200, 3200],
-    ylim=[-3200, 3200],
-    contour_levels=[],
+    xlim=None,
+    ylim=None,
+    contour_levels=None,
     showgui=False,
 ):
     """
@@ -1342,6 +1366,18 @@ def plot_in_hpc(
     """
     from matplotlib.patches import Ellipse, Rectangle
 
+    if contour_levels is None:
+        contour_levels = []
+    if ylim is None:
+        ylim = [-3200, 3200]
+    if xlim is None:
+        xlim = [-3200, 3200]
+    if plot_range is None:
+        plot_range = []
+    if outdirs is None:
+        outdirs = []
+    if extensions is None:
+        extensions = ["png"]
     logging.getLogger("sunpy").setLevel(logging.ERROR)
     if showgui:
         matplotlib.use("TkAgg")
@@ -1356,7 +1392,7 @@ def plot_in_hpc(
         pass
     try:
         pixel_unit = mwa_header["BUNIT"]
-    except BaseException:
+    except KeyError:
         pass
     pixel_scale = abs(mwa_header["CDELT1"]) * 3600.0  # In arcsec
     obstime = Time(mwa_header["date-obs"])
@@ -1471,7 +1507,7 @@ def plot_in_hpc(
             ext = extensions[i]
             try:
                 outdir = outdirs[i]
-            except BaseException:
+            except (IndexError, TypeError):
                 outdir = os.path.dirname(os.path.abspath(fits_image))
             if len(contour_levels) > 0:
                 output_image = (
@@ -1493,7 +1529,7 @@ def plot_in_hpc(
         if showgui:
             plt.show()
         plt.close(fig)
-    except Exception:
+    except (OSError, RuntimeError, ValueError, TypeError, IndexError, KeyError, AttributeError):
         traceback.print_exc()
     finally:
         plt.close("all")
@@ -1504,8 +1540,8 @@ def plot_hpc_collage(
     fits_images,
     draw_limb=True,
     power=0.5,
-    xlim=[-3200, 3200],
-    ylim=[-3200, 3200],
+    xlim=None,
+    ylim=None,
     outfile="collage.png",
     showgui=False,
 ):
@@ -1536,6 +1572,10 @@ def plot_hpc_collage(
     """
     from matplotlib.patches import Ellipse
 
+    if ylim is None:
+        ylim = [-3200, 3200]
+    if xlim is None:
+        xlim = [-3200, 3200]
     if showgui:
         matplotlib.use("TkAgg")
     maps, datas = [], []
@@ -1562,10 +1602,10 @@ def plot_hpc_collage(
     norm = ImageNormalize(vmin=vmin, vmax=vmax, stretch=PowerStretch(power))
     try:
         maps = sorted(maps, key=lambda x: x[1].get("CRVAL3", 0))
-    except Exception:
+    except (TypeError, ValueError, IndexError, AttributeError):
         try:
             maps = sorted(maps, key=lambda x: x[1].get("CRVAL3", 0))
-        except Exception:
+        except (TypeError, ValueError, IndexError, AttributeError):
             pass
     # ---- Layout ----
     nrows = 4
@@ -1609,7 +1649,7 @@ def plot_hpc_collage(
                     lw=0.7,
                 )
                 ax.add_patch(beam)
-            except Exception:
+            except (KeyError, ValueError, TypeError, AttributeError, RuntimeError):
                 pass
             try:
                 if hdr.get("CTYPE3") == "FREQ":
@@ -1622,7 +1662,7 @@ def plot_hpc_collage(
                     ax.set_title(f"{freq:.0f} MHz", fontsize=20)
                 else:
                     ax.set_title("", fontsize=20)
-            except Exception:
+            except (KeyError, ValueError, TypeError):
                 pass
         else:
             zero_data = np.zeros_like(ref_map.data)
@@ -1636,7 +1676,7 @@ def plot_hpc_collage(
                 ax.coords[1].set_ticks_visible(False)
                 ax.coords[0].set_ticklabel_visible(False)
                 ax.coords[1].set_ticklabel_visible(False)
-            except Exception:
+            except (AttributeError, IndexError, TypeError, ValueError):
                 ax.set_xticks([])
                 ax.set_yticks([])
             ax.set_facecolor("black")
@@ -1771,17 +1811,17 @@ def get_aia_map(
                     # Step 1: Pointing correction
                     try:
                         pointing_corrected_map = update_pointing(aia_map)
-                    except Exception:
+                    except (OSError, RuntimeError, ValueError, TypeError, IndexError, KeyError, ImportError, AttributeError):
                         pointing_corrected_map = aia_map
                     # Step 2: register (we are skipping PSF deconvolution)
                     try:
                         registered_map = register(pointing_corrected_map)
-                    except Exception:
+                    except (OSError, RuntimeError, ValueError, TypeError, IndexError, KeyError, AttributeError):
                         registered_map = pointing_corrected_map
                     # Step 3: instrument degradation correction
                     try:
                         corrected_map = correct_degradation(registered_map)
-                    except Exception:
+                    except (OSError, RuntimeError, ValueError, TypeError, IndexError, KeyError, ImportError, AttributeError):
                         corrected_map = registered_map
                     # Step 4: Normalize by exposure time
                     try:
@@ -1790,7 +1830,7 @@ def get_aia_map(
                             / corrected_map.exposure_time.to(u.s).value
                         )
                         normalized_map = Map(normalized_data, corrected_map.meta)
-                    except Exception:
+                    except (ValueError, TypeError, AttributeError, KeyError, ZeroDivisionError):
                         normalized_map = corrected_map
                     for image in downloaded_files:
                         basename = image.split(".image")[0]
@@ -1802,7 +1842,7 @@ def get_aia_map(
                 return final_maps
             else:
                 return []
-    except Exception:
+    except (OSError, RuntimeError, ValueError, TypeError, IndexError, KeyError, ImportError, AttributeError):
         os.system(f"rm -rf {workdir}/*aia*.fits")
         traceback.print_exc()
         return []
@@ -1847,8 +1887,8 @@ def get_suvi_map(
     list
         List of Sunpy SUVIMap
     """
-    from parfive import Downloader
     from bs4 import BeautifulSoup
+    from parfive import Downloader
 
     def list_url_directory(url, ext=""):
         page = requests.get(url).text
@@ -1878,8 +1918,7 @@ def get_suvi_map(
         ext = ".fits"
 
         spacecraft_numbers = [16, 18]
-        wvln_path = dict(
-            {
+        wvln_path = {
                 94: "suvi-l2-ci094",
                 131: "suvi-l2-ci131",
                 171: "suvi-l2-ci171",
@@ -1887,7 +1926,6 @@ def get_suvi_map(
                 284: "suvi-l2-ci284",
                 304: "suvi-l2-ci304",
             }
-        )
         date_str = "/".join(obs_date.split("-"))
         all_files = []
         start_times = []
@@ -1896,7 +1934,7 @@ def get_suvi_map(
         for spacecraft in spacecraft_numbers:
             url = f"{baseurl1}{spacecraft}/{baseurl2}/{wvln_path[suvi_wavelength]}/{date_str}/"
             request = requests.get(url)
-            if not request.status_code == 200:
+            if request.status_code != 200:
                 pass
             else:
                 for file_name in list_url_directory(url, ext):
@@ -1949,7 +1987,7 @@ def get_suvi_map(
                                 os.system(f"rm -rf {image}")
                         break
         return final_maps
-    except Exception:
+    except (OSError, RuntimeError, ValueError, TypeError, IndexError, KeyError, ImportError):
         os.system("rm -rf *suvi*fits")
         traceback.print_exc()
         return []
@@ -2095,7 +2133,7 @@ def get_all_euv_maps(mwa_fits_images, workdir, wavelength=195, ncpu=1):
                 pos = np.argmin(np.abs(map_mjdsecs - fits_time))
                 final_maps.append(euv_images[pos])
             return final_maps
-    except Exception:
+    except (OSError, RuntimeError, ValueError, TypeError, IndexError, KeyError, AttributeError):
         traceback.print_exc()
         return []
     finally:
@@ -2110,13 +2148,13 @@ def make_mwa_overlay(
     plot_mwa_colormap=True,
     enhance_offdisk=False,
     pol="I",
-    contour_levels=[0.05, 0.1, 0.2, 0.4, 0.6, 0.8],
+    contour_levels=None,
     euv_image_scaling=0.5,
     do_sharpen_euv=True,
-    xlim=[-2500, 2500],
-    ylim=[-2500, 2500],
-    extensions=["png"],
-    outdirs=[],
+    xlim=None,
+    ylim=None,
+    extensions=None,
+    outdirs=None,
     showgui=False,
     verbose=False,
 ):
@@ -2161,6 +2199,16 @@ def make_mwa_overlay(
     list
         Plot file names
     """
+    if outdirs is None:
+        outdirs = []
+    if extensions is None:
+        extensions = ["png"]
+    if ylim is None:
+        ylim = [-2500, 2500]
+    if xlim is None:
+        xlim = [-2500, 2500]
+    if contour_levels is None:
+        contour_levels = [0.05, 0.1, 0.2, 0.4, 0.6, 0.8]
     matplotlib.use("Agg")
     mwa_image = mwa_image.rstrip("/")
     if verbose:
@@ -2328,14 +2376,14 @@ def make_mwa_overlay(
             ext = extensions[i]
             try:
                 savedir = outdirs[i]
-            except BaseException:
+            except (IndexError, TypeError):
                 savedir = workdir
             plot_file = f"{savedir}/{plot_file_prefix}.{ext}"
             plt.savefig(plot_file, bbox_inches="tight")
             if verbose:
                 print(f"Plot saved: {plot_file}")
             plot_file_list.append(plot_file)
-    except Exception:
+    except (OSError, RuntimeError, ValueError, TypeError, IndexError, KeyError, AttributeError):
         traceback.print_exc()
     finally:
         del (
@@ -2564,7 +2612,7 @@ def make_gif_movie(images, outfile, per_frame_dur=0.15):
             loop=0,
         )
         return outfile
-    except Exception:
+    except (OSError, RuntimeError, ValueError, TypeError, IndexError, KeyError):
         traceback.print_exc()
         return None
 
@@ -2602,7 +2650,7 @@ def make_ds_plot(dsfiles, plot_file=None, plot_quantity="flux", showgui=False):
     for dsfile in dsfiles:
         (
             freqs_i,
-            times_i,
+            _times_i,
             timestamps_i,
             T_data_i,
             S_data_i,
@@ -2734,7 +2782,7 @@ def make_ds_plot(dsfiles, plot_file=None, plot_quantity="flux", showgui=False):
         )
         files = Fido.fetch(results, path=os.path.dirname(dsfiles[0]), overwrite=False)
         goes_tseries = TimeSeries(files, concatenate=True).truncate(tstart, tend)
-    except Exception:
+    except (OSError, RuntimeError, ValueError, TypeError, IndexError, KeyError, ImportError, AttributeError):
         goes_tseries = None
     # --------------------------------------------------
     # MWA time series
@@ -2827,7 +2875,7 @@ def make_ds_plot(dsfiles, plot_file=None, plot_quantity="flux", showgui=False):
         if showgui:
             plt.show()
         plt.close(fig)
-    except Exception:
+    except (OSError, RuntimeError, ValueError, TypeError, IndexError, KeyError, AttributeError):
         traceback.print_exc()
     finally:
         plt.close("all")

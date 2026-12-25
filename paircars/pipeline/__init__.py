@@ -2,8 +2,9 @@ import os
 
 os.environ["PYTHONWARNINGS"] = "ignore"
 import logging
-from casatasks import casalog
+
 from astropy.utils import iers
+from casatasks import casalog
 
 logging.getLogger("distributed").setLevel(logging.CRITICAL)
 logging.getLogger("distributed.worker").setLevel(logging.CRITICAL)

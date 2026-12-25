@@ -1,11 +1,12 @@
-import subprocess
-import pickle
 import os
+import pickle
+import subprocess
 import tempfile
+
 from .udocker_utils import (
-    initialize_hyperbeam_container,
     check_udocker_container,
     init_udocker,
+    initialize_hyperbeam_container,
 )
 
 
@@ -88,17 +89,18 @@ class FEEBeam:
         pbdir = os.path.dirname(os.path.abspath(self.pbfile))
         temp_name = "mwapb_udocker_" + next(tempfile._get_candidate_names())
         temp_pbdir_path = os.path.join(pbdir, temp_name)
-        data = dict(
-            az_rad=az_rad,
-            za_rad=za_rad,
-            freq=freq,
-            delay=delay,
-            amps=amps,
-            norm=norm,
-            lat=lat,
-            iau_order=iau_order,
-            pbfile=f"{temp_pbdir_path}/{os.path.basename(self.pbfile)}",
-        )
+        data = {
+            "az_rad": az_rad,
+            "za_rad": za_rad,
+            "freq": freq,
+            "delay": delay,
+            "amps": amps,
+            "norm": norm,
+            "lat": lat,
+            "iau_order": iau_order,
+            "pbfile": f"{temp_pbdir_path}/{os.path.basename(self.pbfile)}",
+            }
+
         full_command = ["udocker", "--quiet", "run", "--nobanner"]
         env_keys = list(self.env.keys())
         for var in env_vars:
@@ -115,9 +117,15 @@ class FEEBeam:
         proc = subprocess.run(
             full_command,
             env=self.env,
+            check=False,
             input=pickle.dumps(data),
             capture_output=True,
         )
+        if proc.returncode != 0:
+            raise RuntimeError(
+                f"Hyperbeam execution failed (exit code {proc.returncode}):\n"
+                f"{proc.stderr.decode(errors='replace')}"
+            )
         return pickle.loads(proc.stdout)
 
     def calc_jones(
@@ -161,17 +169,17 @@ class FEEBeam:
         pbdir = os.path.dirname(os.path.abspath(self.pbfile))
         temp_name = "mwapb_udocker_" + next(tempfile._get_candidate_names())
         temp_pbdir_path = os.path.join(pbdir, temp_name)
-        data = dict(
-            az_rad=az_rad,
-            za_rad=za_rad,
-            freq=freq,
-            delay=delay,
-            amps=amps,
-            norm=norm,
-            lat=lat,
-            iau_order=iau_order,
-            pbfile=f"{temp_pbdir_path}/{os.path.basename(self.pbfile)}",
-        )
+        data = {
+            "az_rad":az_rad,
+            "za_rad":za_rad,
+            "freq":freq,
+            "delay":delay,
+            "amps":amps,
+            "norm":norm,
+            "lat":lat,
+            "iau_order":iau_order,
+            "pbfile":f"{temp_pbdir_path}/{os.path.basename(self.pbfile)}",
+        }
         proc = subprocess.run(
             [
                 "udocker",
@@ -185,7 +193,13 @@ class FEEBeam:
                 "/app/hyperbeam_single.py",
             ],
             env=self.env,
+            check=False,
             input=pickle.dumps(data),
             capture_output=True,
         )
+        if proc.returncode != 0:
+            raise RuntimeError(
+                f"Hyperbeam execution failed (exit code {proc.returncode}):\n"
+                f"{proc.stderr.decode(errors='replace')}"
+            )
         return pickle.loads(proc.stdout)

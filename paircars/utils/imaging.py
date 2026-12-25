@@ -1,5 +1,6 @@
 import numpy as np
 from casatools import msmetadata, table
+
 from .mwa_utils import get_bad_chans
 
 
@@ -78,7 +79,7 @@ def calc_maxuv(msname, chan_number=-1):
     tb.open(msname)
     uvw = tb.getcol("UVW")
     tb.close()
-    u, v, w = [uvw[i, :] for i in range(3)]
+    u, v, _w = [uvw[i, :] for i in range(3)]
     uv = np.sqrt(u**2 + v**2)
     uv[uv == 0] = np.nan
     maxuv = np.nanmax(uv)
@@ -113,7 +114,7 @@ def calc_minuv(msname, chan_number=-1):
     tb.open(msname)
     uvw = tb.getcol("UVW")
     tb.close()
-    u, v, w = [uvw[i, :] for i in range(3)]
+    u, v, _w = [uvw[i, :] for i in range(3)]
     uv = np.sqrt(u**2 + v**2)
     uv[uv == 0] = np.nan
     minuv = np.nanmin(uv)
@@ -138,7 +139,7 @@ def calc_uvtaper(msname, bin_size=-1):
     """
     tb = table()
     tb.open(msname)
-    u, v, w = tb.getcol("UVW")
+    u, v, _w = tb.getcol("UVW")
     tb.close()
     msmd = msmetadata()
     msmd.open(msname)
@@ -147,19 +148,19 @@ def calc_uvtaper(msname, bin_size=-1):
     wavelength = (3 * 10**8) / max_freq
     msmd.close()
     if bin_size<=0:
-		sun_dia = np.deg2rad(calc_sun_dia(max_freq / 10**6) / 60.0)
-		bin_size_lambda = 1.22 / sun_dia
-		bin_size = bin_size_lambda * wavelength
+        sun_dia = np.deg2rad(calc_sun_dia(max_freq / 10**6) / 60.0)
+        bin_size_lambda = 1.22 / sun_dia
+        bin_size = bin_size_lambda * wavelength
     r = np.sqrt(u**2 + v**2)
     n_bins = int(max(r) / bin_size)
     r_bins = np.linspace(r.min(), r.max(), n_bins)
     counts, edges = np.histogram(r, bins=r_bins)
     if len(counts)>1:
-		max_counts = np.nanmax(counts)
-		pos = np.where(counts < 0.01 * max_counts)[0][0]
-		uvtaper = edges[pos] / wavelength
-	else:
-		_, uvtaper = calc_maxuv(msname)
+        max_counts = np.nanmax(counts)
+        pos = np.where(counts < 0.01 * max_counts)[0][0]
+        uvtaper = edges[pos] / wavelength
+    else:
+        _, uvtaper = calc_maxuv(msname)
     return round(uvtaper, 0)
 
 
@@ -274,7 +275,7 @@ def get_optimal_image_interval(
     max_ntime = min(max_ntime, len(times))
     msmd.close()
     tb.open(msname)
-    u, v, w = tb.getcol("UVW")
+    u, v, _w = tb.getcol("UVW")
     tb.close()
     bad_chans = get_bad_chans(msname, flag_central_chan=flag_central_chan)
     if bad_chans != "":
@@ -353,7 +354,7 @@ def calc_psf(msname, chan_number=-1):
     float
         PSF size in arcsec
     """
-    maxuv_m, maxuv_l = calc_maxuv(msname, chan_number=chan_number)
+    _maxuv_m, maxuv_l = calc_maxuv(msname, chan_number=chan_number)
     psf = np.rad2deg(1.2 / maxuv_l) * 3600.0  # In arcsec
     return round(float(psf), 2)
 
@@ -427,7 +428,7 @@ def calc_multiscale_scales(msname, num_pixel_in_psf, chan_number=-1, max_scale=8
         Multiscale scales in pixel units
     """
     psf = calc_psf(msname, chan_number=chan_number)
-    minuv, minuv_l = calc_minuv(msname, chan_number=chan_number)
+    _minuv, minuv_l = calc_minuv(msname, chan_number=chan_number)
     max_interferometric_scale = (
         0.5 * np.rad2deg(1.0 / minuv_l) * 60.0
     )  # In arcmin, half of maximum scale

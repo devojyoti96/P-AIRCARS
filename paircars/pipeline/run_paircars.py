@@ -1,25 +1,26 @@
+import argparse
 import os
+import shlex
 import sys
 import traceback
-import argparse
-import shlex
+
+from paircars.clusterutils.slurm_cluster import submit_slurm_master_flow
 from paircars.utils.basic_utils import (
+    check_permission,
     check_port_status,
     get_free_port,
-    check_permission,
 )
 from paircars.utils.logger_utils import SmartDefaultsHelpFormatter
-from paircars.utils.proc_manage_utils import (
-    get_scheduler_name,
-    submit_local_master_flow,
-    get_jobid,
-)
 from paircars.utils.prefect_setup_utils import (
     prefect_server_status,
     start_prefect_server,
     stop_prefect_server,
 )
-from paircars.clusterutils.slurm_cluster import submit_slurm_master_flow
+from paircars.utils.proc_manage_utils import (
+    get_jobid,
+    get_scheduler_name,
+    submit_local_master_flow,
+)
 
 
 def cli():

@@ -1,9 +1,9 @@
-import shutil
-import traceback
-import platform
 import ctypes
-import tempfile
 import os
+import platform
+import shutil
+import tempfile
+import traceback
 from contextlib import contextmanager
 
 POSIX_FADV_DONTNEED = 4

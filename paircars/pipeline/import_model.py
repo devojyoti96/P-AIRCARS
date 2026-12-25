@@ -1,38 +1,41 @@
-import os
-import glob
-import numpy as np
-import time
-import sys
-import traceback
-import logging
 import argparse
-from dask import delayed
+import glob
+import logging
+import os
+import sys
+import time
+import traceback
+
+import numpy as np
 from casatasks import setjy
-from casatools import table as casatable, msmetadata
+from casatools import msmetadata
+from casatools import table as casatable
+from dask import delayed
+
 from paircars.utils.basic_utils import (
-    suppress_output,
+    capture_all_output,
     get_datadir,
     print_banner,
-    capture_all_output,
+    suppress_output,
 )
+from paircars.utils.imaging import calc_field_of_view
 from paircars.utils.logger_utils import (
     clean_shutdown,
-    init_logger,
     get_logger_safe,
+    init_logger,
 )
 from paircars.utils.mwa_utils import get_ncoarse
 from paircars.utils.proc_manage_utils import (
-    scale_worker_and_wait,
     get_local_dask_cluster,
     get_scheduler_name,
+    scale_worker_and_wait,
 )
 from paircars.utils.resource_utils import drop_cache
 from paircars.utils.udocker_utils import (
-    run_hyperdrive,
-    initialize_hyperdrive_container,
     check_udocker_container,
+    initialize_hyperdrive_container,
+    run_hyperdrive,
 )
-from paircars.utils.imaging import calc_field_of_view
 
 logging.getLogger("distributed").setLevel(logging.CRITICAL)
 logging.getLogger("distributed.worker").setLevel(logging.CRITICAL)

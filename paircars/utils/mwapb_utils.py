@@ -3,16 +3,19 @@ import glob
 import os
 import time
 import warnings
-import numpy as np
+
 import astropy.units as u
-import paircars.utils.hyperbeam as mwa_hyperbeam
-from scipy.interpolate import RegularGridInterpolator
+import numpy as np
+from astropy.coordinates import AltAz, EarthLocation, SkyCoord
 from astropy.io import fits
 from astropy.time import Time
-from astropy.coordinates import EarthLocation, SkyCoord, AltAz
+from scipy.interpolate import RegularGridInterpolator
+
+import paircars.utils.hyperbeam as mwa_hyperbeam
+
 from .basic_utils import get_datadir
-from .udocker_utils import run_wsclean
 from .resource_utils import limit_threads
+from .udocker_utils import run_wsclean
 
 warnings.filterwarnings("ignore")
 
@@ -331,7 +334,8 @@ def get_jones_array(
     """
     ncpu = max(1, ncpu)
     with limit_threads(n_threads=ncpu):
-        from joblib import Parallel, delayed as jobdelayed
+        from joblib import Parallel
+        from joblib import delayed as jobdelayed
 
         if MWA_PB_file == "" or os.path.exists(MWA_PB_file) is False:
             MWA_PB_file = MWA_PB_file_paircars
@@ -466,10 +470,10 @@ def get_pb_radec(
             ra = float(ra)
             dec = float(dec)
             coord = SkyCoord(ra, dec, frame="icrs", unit="deg")
-        except Exception:
+        except (ValueError, TypeError):
             try:
                 coord = SkyCoord(ra, dec)
-            except Exception:
+            except (ValueError, TypeError):
                 coord = SkyCoord(ra, dec, unit=(u.hourangle, u.deg))
         altaz_object = coord.transform_to(aa)
         alt = altaz_object.alt.degree
@@ -545,7 +549,7 @@ def get_haslam(freq, scaling=-2.55):
         return None
     try:
         f = fits.open(haslam_map_paircars)
-    except Exception:
+    except (OSError, ValueError, TypeError):
         print(f"Error opening 408 MHz image: {haslam_map_paircars}.")
         return None
     skymap = f[0].data[0] / 10.0  # Haslam map is in 10xK
@@ -685,12 +689,12 @@ def get_image_info(image):
             iii) DEC in degree
     """
     if not os.path.exists(image):
-        print("Could not find 408 MHz image: %s\n" % (image))
+        print(f"Could not find 408 MHz image: {image}\n")
         return None
     try:
         f = fits.open(image)
-    except Exception:
-        print("Error opening 408 MHz image: %s\n" % (image))
+    except (OSError, ValueError, TypeError):
+        print(f"Error opening 408 MHz image: {image}\n")
         return None
     skymap = f[0].data[0, 0, ...]
     RA_1D = f[0].header.get("CRVAL1") + (
@@ -748,7 +752,7 @@ def makeAZZA_dOMEGA(npix, projection="SIN"):
         d = d * 2**0.5  # ZEA requires R to extend beyond 1.
         za[t] = 2 * np.arcsin(d[t] / 2.0)
     else:
-        e = "Projection %s not found" % projection
+        e = f"Projection {projection} not found"
         print(e)
         raise ValueError(e)
     az = np.arctan2(y, x)
@@ -757,7 +761,7 @@ def makeAZZA_dOMEGA(npix, projection="SIN"):
     return az, za, n_total, dOMEGA
 
 
-def get_fringe(msname, freq, metafits, resolution=1, n_threads=1, baseline=[]):
+def get_fringe(msname, freq, metafits, resolution=1, n_threads=1, baseline=None):
     """
     Function to calculate all sky fringe of a baseline
 
@@ -783,7 +787,8 @@ def get_fringe(msname, freq, metafits, resolution=1, n_threads=1, baseline=[]):
     """
     n_threads = max(1, n_threads)
     from casatasks import split
-
+    if baseline is None:
+        return
     try:
         msname = msname.rstrip("/")
         baseline_str = str(baseline[0]) + "&&" + str(baseline[1])
@@ -826,7 +831,7 @@ def get_fringe(msname, freq, metafits, resolution=1, n_threads=1, baseline=[]):
         wsclean_psf = wsclean_image_list[0]
         obstime = fits.getheader(metafits)["DATE-OBS"]
         n_pix = int(360 / resolution)
-        az_grid, za_grid, n_total, dOMEGA = makeAZZA_dOMEGA(n_pix, "ZEA")
+        az_grid, za_grid, _n_total, _dOMEGA = makeAZZA_dOMEGA(n_pix, "ZEA")
         az_grid = az_grid * 180 / np.pi
         za_grid = za_grid * 180 / np.pi
         fringe_map = get_image_info(wsclean_psf)
@@ -839,16 +844,16 @@ def get_fringe(msname, freq, metafits, resolution=1, n_threads=1, baseline=[]):
             obstime=obstime,
         )
         os.system(f"rm -rf {imagename_prefix}*")
-        os.system("rm -rf {bs_ms}")
+        os.system(f"rm -rf {bs_ms}")
         return sky_grid
-    except Exception:
-        return []
+    except (RuntimeError, OSError, ValueError, TypeError, IndexError, KeyError):
+        return 
 
 
 def make_primarybeammap(
     msname,
     metafits,
-    baselines=[],
+    baselines=None,
     freq=0,
     obstime="",
     resolution=1,
@@ -914,7 +919,7 @@ def make_primarybeammap(
         # Creating sky grid
         ############################
         n_pix = int(360 / resolution)
-        az_grid, za_grid, n_total, dOMEGA = makeAZZA_dOMEGA(n_pix, "ZEA")
+        az_grid, za_grid, _n_total, dOMEGA = makeAZZA_dOMEGA(n_pix, "ZEA")
         az_grid = az_grid * 180 / np.pi
         za_grid = za_grid * 180 / np.pi
         alt_grid = 90 - (za_grid)
@@ -985,7 +990,7 @@ def make_primarybeammap(
         beam_dOMEGA_sum_YY = 0
         pols = ["XX", "YY"]
         fringe_list = []
-        if calc_fringe_temp and len(baselines) > 0:
+        if calc_fringe_temp and baselines is not None:
             for bs in baselines:
                 fringe = get_fringe(
                     msname,
@@ -996,7 +1001,7 @@ def make_primarybeammap(
                     baseline=bs,
                 )
                 time.sleep(0.5)
-                if len(fringe) > 0:
+                if fringe is not None and len(fringe) > 0:
                     fringe_list.append(fringe)
 
         ###############################

@@ -1,12 +1,14 @@
-import numpy as np
+import copy
+import io
+import os
 import traceback
 import warnings
-import copy
-import os
-import io
 from collections import defaultdict
+
+import numpy as np
 from astropy.io import fits
 from astropy.wcs import FITSFixedWarning
+
 from .basic_utils import average_timestamp, timestamp_to_mjdsec
 from .udocker_utils import run_wsclean
 
@@ -89,7 +91,7 @@ def create_circular_mask(msname, cellsize, imsize, mask_radius=50):
         else:
             print("Circular mask could not be created.")
             return
-    except Exception:
+    except (OSError, RuntimeError, ValueError, TypeError, IndexError):
         traceback.print_exc()
         return
 
@@ -161,10 +163,7 @@ def check_valid_image(imagename):
         Whether valid image or not
     """
     data = fits.getdata(imagename)
-    if np.nansum(data) == 0:
-        return False
-    else:
-        return True
+    return np.nansum(data) != 0
 
 
 def calc_solar_image_stat(imagename, modelname="", disc_radius=50):
@@ -212,8 +211,6 @@ def calc_solar_image_stat(imagename, modelname="", disc_radius=50):
         data = data[0, 0, ...]
     elif data.ndim == 3:
         data = data[0, ...]
-    else:
-        data = data
     center_y, center_x = np.where(data == np.nanmax(data))
     mask = create_circular_mask_array(
         data, radius, center_x=center_x[0], center_y=center_y[0]
@@ -457,14 +454,12 @@ def make_stokes_wsclean_imagecube(
         Output image name.
     """
     stokes = sorted(
-        set(
-            (
-                os.path.basename(i).split(".fits")[0].split(" - ")[-2]
-                if " - " in i
-                else "I"
-            )
+        {
+            os.path.basename(i).removesuffix(".fits").split("-")[-2]
+            if " - " in i
+            else "I"
             for i in wsclean_images
-        )
+        }
     )
     valid_stokes = [
         {"I"},
@@ -548,7 +543,7 @@ def filter_images(imagelist, min_time_sep=60.0):
                 info = group[int(len(group) / 2)]
                 final_images.append(info["image"])
         return sorted(final_images)
-    except Exception:
+    except (OSError, ValueError, TypeError, KeyError, IndexError):
         print("Error in filtering out images.")
         traceback.print_exc()
         return []
@@ -661,7 +656,7 @@ def compress_fits(
                 f"Compression did not show error, but compressed file: {output_file} does not exist.\n"
             )
             return 1, input_file
-    except Exception:
+    except (OSError, ValueError, TypeError, RuntimeError, IndexError, KeyError):
         print(f"Error occured in compressing: {input_file}.\n")
         traceback.print_exc()
         return 1, input_file
@@ -729,7 +724,7 @@ def decompress_fits(
                 f"Decompression did not show any error, but output file: {output_file} does not exist.\n"
             )
             return 1, compressed_file
-    except Exception:
+    except (OSError, ValueError, TypeError, RuntimeError, IndexError, KeyError):
         print(f"Error occured in decompressing: {compressed_file}.\n")
         traceback.print_exc()
         return 1, compressed_file

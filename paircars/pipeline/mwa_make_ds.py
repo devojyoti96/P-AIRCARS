@@ -1,28 +1,30 @@
-import logging
-import numpy as np
 import argparse
-import warnings
-import time
 import glob
-import sys
+import logging
 import os
+import sys
+import time
+import warnings
+
+import numpy as np
 from dask import delayed
+
 from paircars.utils.basic_utils import (
-    print_banner,
     capture_all_output,
+    print_banner,
 )
 from paircars.utils.ds_utils import calc_dynamic_spectrum
 from paircars.utils.logger_utils import (
     SmartDefaultsHelpFormatter,
     clean_shutdown,
-    init_logger,
     get_logger_safe,
+    init_logger,
 )
 from paircars.utils.mwa_ploting_utils import make_ds_plot
 from paircars.utils.mwa_utils import get_MWA_OBSID, get_ncoarse
 from paircars.utils.proc_manage_utils import (
-    scale_worker_and_wait,
     get_local_dask_cluster,
+    scale_worker_and_wait,
 )
 from paircars.utils.resource_utils import drop_cache
 

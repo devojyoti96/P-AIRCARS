@@ -1,26 +1,29 @@
-import resource
-import psutil
-import dask
-import numpy as np
 import gc
-import logging
-import time
+import getpass
 import glob
+import logging
 import os
-import subprocess
-import threading
-import sys
 import re
+import resource
+import shlex
 import shutil
 import socket
-import shlex
+import subprocess
+import sys
+import threading
+import time
 import traceback
-import getpass
-from dotenv import load_dotenv
-from dask.distributed import Client, LocalCluster, WorkerPlugin
-from datetime import datetime as dt, timedelta
-from pyfiglet import Figlet
 from collections import deque
+from datetime import datetime as dt
+from datetime import timedelta
+
+import dask
+import numpy as np
+import psutil
+from dask.distributed import Client, LocalCluster, WorkerPlugin
+from dotenv import load_dotenv
+from pyfiglet import Figlet
+
 from .basic_utils import get_datadir
 
 username = getpass.getuser()
@@ -419,8 +422,7 @@ def submit_local_master_flow(args, jobid):
         script_args.append(cli_cmd)
         script_path = os.path.join(args.workdir, f"paircars_local_{jobid}.sh")
         with open(script_path, "w") as f:
-            for script_arg in script_args:
-                f.write(f"{script_arg}\n")
+            f.writelines(f"{script_arg}\n" for script_arg in script_args)
         f = Figlet(font="big")
         print(f.renderText("P-AIRCARS"))
         print("######################################################")

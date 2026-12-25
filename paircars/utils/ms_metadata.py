@@ -1,8 +1,12 @@
-import psutil
-import numpy as np
 import os
-from casatools import msmetadata, ms as casamstool, table, measures
-from .basic_utils import timestamp_to_mjdsec, mjdsec_to_timestamp, split_equal_chunks
+from contextlib import suppress
+
+import numpy as np
+import psutil
+from casatools import measures, msmetadata, table
+from casatools import ms as casamstool
+
+from .basic_utils import mjdsec_to_timestamp, split_equal_chunks, timestamp_to_mjdsec
 from .resource_utils import limit_threads
 
 ##########################
@@ -145,11 +149,11 @@ def get_timeranges(
             timeres = all_times[1] - all_times[0]
             ntime_chunk = max(1, int(time_interval / timeres))
             ntime = int(time_window / timeres)
-            for j in range(0, len(all_times)):
+            for j in range(len(all_times)):
                 for i in range(0, len(all_times), ntime_chunk):
                     try:
                         start_time = all_times[i]
-                    except Exception:
+                    except IndexError:
                         if ntime > 0:
                             start_time = all_times[-ntime]
                         else:
@@ -159,7 +163,7 @@ def get_timeranges(
                         start_time = all_times[nearpos]
                     try:
                         end_time = all_times[i + ntime]
-                    except Exception:
+                    except IndexError:
                         end_time = all_times[-1]
                     if end_time not in all_times:
                         nearpos = np.argmin(abs(end_time - all_times))
@@ -343,8 +347,7 @@ def get_chunk_size(msname, mem_limit=-1, only_autocorr=False):
         mem_limit = psutil.virtual_memory().available / 1024**3  # In GB
     col_size = get_column_size(msname, only_autocorr=only_autocorr)
     nchunk = int(col_size / mem_limit)
-    if nchunk < 1:
-        nchunk = 1
+    nchunk = max(nchunk, 1)
     return nchunk
 
 
@@ -372,26 +375,16 @@ def check_datacolumn_valid(msname, datacolumn="DATA"):
         colnames = tb.colnames()
         if datacolumn not in colnames:
             return False
-        try:
-            model_data = tb.getcol(datacolumn, startrow=0, nrow=1)
-            if model_data is None or model_data.size == 0:
-                return False
-            elif (model_data == 0).all():
-                return False
-            else:
-                return True
-        except Exception:
-            return False
-    except Exception:
+        model_data = tb.getcol(datacolumn, startrow=0, nrow=1)
+        return not (model_data is None or model_data.size == 0 or (model_data == 0).all())
+    except (RuntimeError, OSError, ValueError, TypeError):
         return False
     finally:
-        try:
+        with suppress(RuntimeError, OSError):
             tb.close()
-        except Exception:
-            pass
 
 
-def get_bad_ants(msname="", fieldnames=[], n_threads=-1):
+def get_bad_ants(msname="", fieldnames=None, n_threads=-1):
     """
     Get bad antennas
 
@@ -414,7 +407,7 @@ def get_bad_ants(msname="", fieldnames=[], n_threads=-1):
     with limit_threads(n_threads=n_threads):
         from casatasks import visstat
 
-    if len(fieldnames) == 0:
+    if fieldnames is None:
         print("Provide field names.")
         return [], ""
     msname = msname.rstrip("/")
@@ -442,9 +435,7 @@ def get_bad_ants(msname="", fieldnames=[], n_threads=-1):
         all_ant_median = np.nanmean(ant_medians)
         all_ant_std = np.nanstd(ant_medians)
         pos = np.where(ant_medians < all_ant_median - (5 * all_ant_std))[0]
-        if len(pos) > 0:
-            for b_ant in pos:
-                bad_ants.append(b_ant)
+        bad_ants.extend(pos)
         all_field_bad_ants.append(bad_ants)
     bad_ants = [set(sublist) for sublist in all_field_bad_ants]
     common_elements = set.intersection(*bad_ants)
@@ -472,8 +463,8 @@ def get_common_spw(spw1, spw2):
     str
         Merged spectral window
     """
-    from itertools import groupby
     from collections import defaultdict
+    from itertools import groupby
 
     def to_set(s):
         out, cur = set(), None
@@ -535,8 +526,8 @@ def scans_in_timerange(msname="", timerange=""):
     # Convert input timerange to MJD seconds
     timerange_list = timerange.split(",")
     valid_scans = {}
-    for timerange in timerange_list:
-        tr_start_str, tr_end_str = timerange.split("~")
+    for t_range in timerange_list:
+        tr_start_str, tr_end_str = t_range.split("~")
         # Try parsing as date string
         tr_start = timestamp_to_mjdsec(tr_start_str)
         tr_end = timestamp_to_mjdsec(tr_end_str)
@@ -555,14 +546,12 @@ def scans_in_timerange(msname="", timerange=""):
                     s = scan_start
                 else:
                     s = tr_start
-                if scan_id in valid_scans.keys():
+                if scan_id in valid_scans:
                     old_t = valid_scans[scan_id].split("~")
                     old_s = timestamp_to_mjdsec(old_t[0])
                     old_e = timestamp_to_mjdsec(old_t[-1])
-                    if s > old_s:
-                        s = old_s
-                    if e < old_e:
-                        e = old_e
+                    s = min(s, old_s)
+                    e = max(e, old_e)
                 valid_scans[int(scan_id)] = (
                     mjdsec_to_timestamp(s, str_format=1)
                     + "~"
@@ -595,7 +584,7 @@ def get_refant(
     n_threads = max(1, n_threads)
 
     with limit_threads(n_threads=n_threads):
-        from casatasks import visstat, casalog
+        from casatasks import casalog, visstat
 
     msname = msname.rstrip("/")
     mspath = os.path.dirname(os.path.abspath(msname))
@@ -621,7 +610,7 @@ def get_refant(
             timespan="state,scan",
             reportingaxes="field",
         )
-        item = str(list(t.keys())[0])
+        item = str(next(iter(t.keys())))
         amp = float(t[item]["median"])
         rms = float(t[item]["rms"])
         antamp.append(amp)
@@ -722,13 +711,11 @@ def get_observatory_name(msname):
         Observatory name in all upper case
     """
     observatory = ""
-    try:
+    with suppress(RuntimeError, OSError, IndexError):
         msmd = msmetadata()
         msmd.open(msname)
         observatory = msmd.observatorynames()[0].upper()
         msmd.close()
-    except Exception:
-        pass
     return observatory
 
 

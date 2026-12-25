@@ -1,20 +1,22 @@
-import numpy as np
-import traceback
 import os
-import zarr
-import dask
+import traceback
 import warnings
+
+import dask
+import numpy as np
 import xarray as xr
+import zarr
 from casatools import msmetadata, table
 from daskms.experimental.zarr import xds_from_zarr, xds_to_zarr
 from numpy.linalg import inv
+
 from .basic_utils import (
-    get_datadir,
     ceil_to_multiple,
-    timestamp_to_mjdsec,
+    get_datadir,
     mjdsec_to_timestamp,
+    timestamp_to_mjdsec,
 )
-from .imaging import calc_sun_dia, calc_maxuv, calc_field_of_view
+from .imaging import calc_field_of_view, calc_maxuv, calc_sun_dia
 
 #####################################
 # Calibration related
@@ -258,7 +260,6 @@ def interpolate_quartical(caltables, overwrite=False):
         soltypes = get_quartical_soltype(caltable)
         if len(soltypes) == 0:
             print("No solution is present. Not performing interpolation.")
-            pass
         else:
             soltype = soltypes[0]
             gains = xds_from_zarr(f"{caltable}::{soltype}")
@@ -307,7 +308,6 @@ def interpolate_quartical(caltables, overwrite=False):
         soltypes = get_quartical_soltype(caltable)
         if len(soltypes) == 0:
             print("No solution is present. Not performing interpolation.")
-            pass
         else:
             soltype = soltypes[0]
             gains = xds_from_zarr(f"{caltable}::{soltype}")
@@ -662,7 +662,7 @@ def get_psf_size(msname, chan_number=-1):
     float
             PSF size in arcsec
     """
-    maxuv_m, maxuv_l = calc_maxuv(msname, chan_number=chan_number)
+    _maxuv_m, maxuv_l = calc_maxuv(msname, chan_number=chan_number)
     psf = np.rad2deg(1.2 / maxuv_l) * 3600.0  # In arcsec
     return round(psf, 2)
 
@@ -735,7 +735,7 @@ def calc_time_smearing_timewidth(msname, full_FoV=False, FWHM=True):
         fov = 2 * calc_sun_dia(np.nanmean(freq)) * 60  # 2 times sun size
     fov_deg = fov / 3600.0
     fov_rad = np.deg2rad(fov_deg)
-    uv, uvlambda = calc_maxuv(msname)
+    uv, _uvlambda = calc_maxuv(msname)
     # Approximate maximum allowable time to avoid >10% amplitude loss
     delta_t_max = lam / (2 * np.pi * uv * omega_E * fov_rad)
     delta_t_max = ceil_to_multiple(delta_t_max, timeres)
@@ -856,10 +856,10 @@ def get_nearest_gaincal_table(caltable_list, timestamp):
         Name of the nearest gaincal table
     """
     if len(caltable_list) == 0:
-        print("No caltable is provided.\n")
+        print("No caltable is provided.")
         return None
     if timestamp is None:
-        print("No time information is given.\n")
+        print("No time information is given.")
         return None
     try:
         caltable_list = np.array(caltable_list)
@@ -876,7 +876,7 @@ def get_nearest_gaincal_table(caltable_list, timestamp):
         pos = np.argmin(np.abs(time_mjd - time_list))
         nearest_caltable = caltable_list[pos]
         return nearest_caltable
-    except Exception:
+    except (OSError, RuntimeError, ValueError, TypeError, KeyError):
         traceback.print_exc()
         print("Nearest caltable could not be found.\n")
         return None
@@ -907,7 +907,7 @@ def uvrange_casa_to_quartical(msname, uvrange=""):
     freq = msmd.meanfreq(0)
     msmd.close()
     wavelength = (3 * 10**8) / freq
-    uvrange = uvrange.rstrip("lambda")
+    uvrange = uvrange.removesuffix("lambda")
     if "~" in uvrange:
         minuv_l = float(uvrange.split("~")[0])
         maxuv_l = float(uvrange.split("~")[-1])
@@ -944,7 +944,7 @@ def solint_in_float(solint):
     else:
         try:
             solint = float(solint)
-        except Exception:
+        except (ValueError, TypeError):
             solint = None
     return solint
 
@@ -969,7 +969,13 @@ def get_quartical_soltype(quartical_table):
         if len(soltypes) == 0:
             return []
         return soltypes
-    except Exception:
+    except (
+        OSError,
+        ValueError,
+        TypeError,
+        KeyError,
+        zarr.errors.GroupNotFoundError,
+    ):
         print("Could not read QuartiCal caltable.")
         return []
 
@@ -1065,11 +1071,11 @@ def get_quartical_table_metadata(caltable):
     chm = np.nanmean(freqs) / 10**6
     try:
         chanwidth = abs(np.diff(freqs)[0]) / 10**3
-    except Exception:
+    except (IndexError, ValueError, TypeError):
         chanwidth = 160.0  # Assumed default value
     try:
         bw = (max(freqs) - min(freqs)) / 10**6
-    except Exception:
+    except (ValueError, TypeError):
         bw = 1.28  # Assume a single coarse channel
     times = gains[0].gain_time.to_numpy()
     start_time = mjdsec_to_timestamp(min(times))
