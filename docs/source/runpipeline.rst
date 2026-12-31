@@ -60,11 +60,11 @@ Runs with advanced calibration paramaters
       run-mwa-paircars </full/path/to/data_directory_1>,</full/path/to/data_directory_2> --workdir </full/path/to/work_directory> --outdir </full/path/to/output_product_directory>  --cal_datadir </full/path/to/calibrator_data_directory_1>,</full/path/to/calibrator_data_directory_2>
 
 
-4. Do calibration with custom calibration parameters. There are two parameters: **cal_uvrange** and **solint** which can be changed. Example, run the following command to perform gain solutions at 10second interval and >200lambda data:
+4. Do calibration with custom calibration parameters. There are two parameters: **cal_uvrange** and **int_solint** which can be changed. Example, run the following command to perform gain solutions at 10second interval and >200lambda data:
 
    .. code-block :: bash
     
-      run-mwa-paircars </full/path/to/data_directory> --workdir </full/path/to/work_directory> --outdir </full/path/to/output_product_directory> --cal_datadir </full/path/to/calibrator_data_directory> --solint "10s" --uvrange ">200lambda" 
+      run-mwa-paircars </full/path/to/data_directory> --workdir </full/path/to/work_directory> --outdir </full/path/to/output_product_directory> --cal_datadir </full/path/to/calibrator_data_directory> --int_solint "10s" --cal_uvrange ">200lambda" 
     
 5. By default for full-polar data, polarization calibration will be performed. To disable it:
 

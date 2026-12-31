@@ -28,12 +28,16 @@ After the setup is done, run basic P-AIRCARS command as follows. Do not forget t
 
 .. code-block:: bash
 
-   run-mwa-paircars <full path of target measurement set directory> <full path of target metafits file> --cal_datadir <full path of calibrator measurement set directory> --cal_metafits <full path of calibrator metafits> --workdir <full path of work directory> --outdir <full path of output products directory> --cluster --partition <partition_name>
+   run-mwa-paircars <full path of target measurement set directory> --target_metafits <full path of target metafits file> --cal_datadir <full path of calibrator measurement set directory> --cal_metafits <full path of calibrator metafits> --workdir <full path of work directory> --outdir <full path of output products directory> --cluster --partition <partition_name>
    
    
+.. note::
+
+   Each worker job requests ``--cpu_frac`` and ``--mem_frac`` of one node (default 0.8). On large shared nodes this can be far more than one coarse channel needs (for example 307 CPUs and 586 GB on a 384-core, 750 GB node). Lower both, e.g. ``--cpu_frac 0.05 --mem_frac 0.05``, and set ``--max_worker`` and ``--walltime`` to match the cluster limits.
+
 .. note:: 
    
-   Sometimes loading different modules and submodules takes time in cluster environment. Do not loos patience, until P-AIRCARS shows either job submitted successfully or not.
+   Sometimes loading different modules and submodules takes time in cluster environment. Do not lose patience, until P-AIRCARS shows either job submitted successfully or not.
    
 Monitoring P-AIRCARS
 ~~~~~~~~~~~~~~~~~~~~
