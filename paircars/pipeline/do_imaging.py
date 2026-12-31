@@ -300,7 +300,7 @@ def perform_imaging(
             "-no-update-model-required",
         ]
         if uvtaper_lambda > 0 and uvtaper_lambda<maxuv_l:
-        	taper = round(maxuv_l-uvtaper_lambda,2)
+            taper = round(maxuv_l-uvtaper_lambda,2)
             wsclean_args.append(f"-taper-tukey {taper}")
         if datacolumn != "CORRECTED_DATA" and datacolumn != "corrected":
             wsclean_args.append(f"-data-column {datacolumn}")
