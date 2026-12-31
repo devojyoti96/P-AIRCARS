@@ -2,6 +2,7 @@ import argparse
 import glob
 import logging
 import os
+import shutil
 import sys
 import time
 import traceback
@@ -280,6 +281,76 @@ def applysol(
         return 1, 1
 
 
+def match_caltable_antennas(caltable, msname, workdir, logger=None):
+    """
+    Match the antennas of a calibration table to a measurement set by antenna name
+
+    CASA applycal matches antennas by number. If the calibrator and the target were
+    observed with different sets of tiles, the same number can be a different tile.
+
+    Parameters
+    ----------
+    caltable : str
+        Calibration table
+    msname : str
+        Measurement set
+    workdir : str
+        Work directory
+    logger : logging.Logger, optional
+        Logger
+
+    Returns
+    -------
+    str
+        The same table if the antennas already match, otherwise the name of a
+        renumbered copy in the work directory
+    """
+    if logger is None:
+        logger = get_logger_safe()
+    caltable = str(caltable).rstrip("/")
+    msname = str(msname).rstrip("/")
+    tb = table()
+    tb.open(f"{caltable}/ANTENNA")
+    cal_names = [str(name) for name in tb.getcol("NAME")]
+    tb.close()
+    tb.open(f"{msname}/ANTENNA")
+    ms_names = [str(name) for name in tb.getcol("NAME")]
+    tb.close()
+    if cal_names[: len(ms_names)] == ms_names:
+        return caltable
+
+    missing = [name for name in ms_names if name not in cal_names]
+    if len(missing) == len(ms_names):
+        raise ValueError(f"No antenna name of {msname} is present in {caltable}.")
+    if len(missing) > 0:
+        logger.warning(f"No solution in {caltable} for antennas: {','.join(missing)}.")
+
+    # The file extension is kept, because it tells the type of the table
+    msprefix = os.path.basename(msname).split(".ms")[0]
+    matched_caltable = f"{workdir}/{msprefix}_{os.path.basename(caltable)}"
+    if os.path.exists(matched_caltable):
+        shutil.rmtree(matched_caltable)
+    shutil.copytree(caltable, matched_caltable)
+    shutil.rmtree(f"{matched_caltable}/ANTENNA")
+    shutil.copytree(f"{msname}/ANTENNA", f"{matched_caltable}/ANTENNA")
+
+    ms_index = {name: i for i, name in enumerate(ms_names)}
+    # The last element is for antenna number -1 (no antenna)
+    new_index = np.array([ms_index.get(name, -1) for name in cal_names] + [-1])
+    tb.open(matched_caltable, nomodify=False)
+    ant1 = new_index[tb.getcol("ANTENNA1")]
+    ant2 = new_index[tb.getcol("ANTENNA2")]
+    tb.putcol("ANTENNA1", ant1)
+    tb.putcol("ANTENNA2", ant2)
+    not_in_ms = np.where(ant1 < 0)[0]
+    if len(not_in_ms) > 0:
+        tb.removerows(not_in_ms.tolist())
+    tb.flush()
+    tb.close()
+    logger.info(f"Antennas of {caltable} are matched by name to {msname}.")
+    return matched_caltable
+
+
 def run_all_applysol(
     mslist,
     target_metafits,
@@ -401,13 +472,19 @@ def run_all_applysol(
             ms_freq = msmd.meanfreq(0, unit="MHz")
             msmd.close()
             final_bpasstable = get_nearest_bandpass_table(bandpass_table, ms_freq)
-            final_gaintable = [final_bpasstable]
+            final_gaintable = [
+                match_caltable_antennas(final_bpasstable, ms, workdir, logger=logger)
+            ]
             interp = ["linear,linear"]
             if len(crossphase_table) > 0:
                 final_crossphasetable = get_nearest_bandpass_table(
                     crossphase_table, ms_freq
                 )
-                final_gaintable.append(final_crossphasetable)
+                final_gaintable.append(
+                    match_caltable_antennas(
+                        final_crossphasetable, ms, workdir, logger=logger
+                    )
+                )
                 interp.append("linear, linear")
             if len(final_gaintable) > 0:
                 tasks.append(
