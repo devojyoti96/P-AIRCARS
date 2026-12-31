@@ -149,33 +149,32 @@ def get_timeranges(
             timeres = all_times[1] - all_times[0]
             ntime_chunk = max(1, int(time_interval / timeres))
             ntime = int(time_window / timeres)
-            for j in range(len(all_times)):
-                for i in range(0, len(all_times), ntime_chunk):
-                    try:
-                        start_time = all_times[i]
-                    except IndexError:
-                        if ntime > 0:
-                            start_time = all_times[-ntime]
-                        else:
-                            start_time = all_times[-1]
-                    if start_time not in all_times:
-                        nearpos = np.argmin(abs(start_time - all_times))
-                        start_time = all_times[nearpos]
-                    try:
-                        end_time = all_times[i + ntime]
-                    except IndexError:
-                        end_time = all_times[-1]
-                    if end_time not in all_times:
-                        nearpos = np.argmin(abs(end_time - all_times))
-                        end_time = all_times[nearpos]
-                    if end_time > start_time + timeres:
-                        sub_time_ranges.append(
-                            f"{mjdsec_to_timestamp(start_time, str_format=1)}~{mjdsec_to_timestamp(end_time-timeres, str_format=1)}"
-                        )
+            for i in range(0, len(all_times), ntime_chunk):
+                try:
+                    start_time = all_times[i]
+                except IndexError:
+                    if ntime > 0:
+                        start_time = all_times[-ntime]
                     else:
-                        sub_time_ranges.append(
-                            f"{mjdsec_to_timestamp(start_time, str_format=1)}"
-                        )
+                        start_time = all_times[-1]
+                if start_time not in all_times:
+                    nearpos = np.argmin(abs(start_time - all_times))
+                    start_time = all_times[nearpos]
+                try:
+                    end_time = all_times[i + ntime]
+                except IndexError:
+                    end_time = all_times[-1]
+                if end_time not in all_times:
+                    nearpos = np.argmin(abs(end_time - all_times))
+                    end_time = all_times[nearpos]
+                if end_time > start_time + timeres:
+                    sub_time_ranges.append(
+                        f"{mjdsec_to_timestamp(start_time, str_format=1)}~{mjdsec_to_timestamp(end_time-timeres, str_format=1)}"
+                    )
+                else:
+                    sub_time_ranges.append(
+                        f"{mjdsec_to_timestamp(start_time, str_format=1)}"
+                    )
         time_ranges.append(sub_time_ranges)
     return time_ranges
 
