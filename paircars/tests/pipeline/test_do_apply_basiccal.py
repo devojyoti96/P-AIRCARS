@@ -89,6 +89,80 @@ def test_applysol(
             assert msg == 0
 
 
+def make_table(name, columns):
+    from casatools import table
+
+    desc = {
+        col: {
+            "valueType": "string" if isinstance(values[0], str) else "int",
+            "dataManagerType": "StandardStMan",
+            "dataManagerGroup": "StandardStMan",
+            "option": 0,
+            "maxlen": 0,
+            "comment": "",
+        }
+        for col, values in columns.items()
+    }
+    tb = table()
+    tb.create(name, desc, nrow=len(next(iter(columns.values()))))
+    for col, values in columns.items():
+        tb.putcol(col, values)
+    tb.close()
+
+
+def read_column(name, column):
+    from casatools import table
+
+    tb = table()
+    tb.open(name)
+    values = tb.getcol(column).tolist()
+    tb.close()
+    return values
+
+
+@pytest.mark.parametrize(
+    "ms_names, expected_rows, expected_ant2",
+    [
+        (["A", "B", "C", "D"], None, None),  # same antennas
+        (["A", "B"], None, None),  # same order, fewer antennas
+        (["A", "C", "D"], [(0, 10), (1, 12), (2, 13)], 0),  # one tile not in ms
+        (["D", "C", "B", "A"], [(3, 10), (2, 11), (1, 12), (0, 13)], 3),  # other order
+        (["B", "D", "X"], [(0, 11), (1, 13)], -1),  # X has no solution
+        (["X", "Y"], ValueError, None),  # nothing in common
+    ],
+)
+def test_match_caltable_antennas(tmp_path, ms_names, expected_rows, expected_ant2):
+    caltable = str(tmp_path / "calibrator_1_ch_2.kcrosscal")
+    msname = str(tmp_path / "target.ms")
+    workdir = tmp_path / "work"
+    workdir.mkdir()
+    # SCAN_NUMBER stands for the solution of each antenna
+    make_table(
+        caltable,
+        {"ANTENNA1": [0, 1, 2, 3], "ANTENNA2": [0] * 4, "SCAN_NUMBER": [10, 11, 12, 13]},
+    )
+    make_table(f"{caltable}/ANTENNA", {"NAME": ["A", "B", "C", "D"]})
+    make_table(msname, {"ANTENNA1": [0]})
+    make_table(f"{msname}/ANTENNA", {"NAME": ms_names})
+
+    if expected_rows is ValueError:
+        with pytest.raises(ValueError):
+            match_caltable_antennas(caltable, msname, str(workdir))
+        return
+    result = match_caltable_antennas(caltable, msname, str(workdir))
+    if expected_rows is None:
+        assert result == caltable
+        return
+    assert result != caltable
+    assert result.endswith(".kcrosscal")
+    rows = zip(read_column(result, "ANTENNA1"), read_column(result, "SCAN_NUMBER"))
+    assert list(rows) == expected_rows
+    assert set(read_column(result, "ANTENNA2")) == {expected_ant2}
+    assert read_column(f"{result}/ANTENNA", "NAME") == ms_names
+    # The original table is not changed
+    assert read_column(caltable, "ANTENNA1") == [0, 1, 2, 3]
+
+
 def mock_glob_pattern(pattern):
     if "attval_scan" in pattern:
         return ["myms_attval_scan_9.npy"]
@@ -145,6 +219,10 @@ def test_run_all_applysol(
         patch(
             "paircars.pipeline.do_apply_basiccal.get_nearest_bandpass_table",
             return_value="nearest.bcal",
+        ),
+        patch(
+            "paircars.pipeline.do_apply_basiccal.match_caltable_antennas",
+            side_effect=lambda caltable, *args, **kwargs: caltable,
         ),
         patch("paircars.pipeline.do_apply_basiccal.delayed", side_effect=lambda f: f),
         patch("paircars.pipeline.do_apply_basiccal.applysol_wrapper") as m_apply,
