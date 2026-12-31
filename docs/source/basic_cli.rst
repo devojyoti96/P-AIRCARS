@@ -30,7 +30,7 @@ These are basic CLI for P-AIRCARS pipeline.
 
    .. program-output:: run-mwa-mwalogger -h
    
-5. To update P-AIRCARS data, use ``init-paircars-data`` .
+5. To update P-AIRCARS data, use ``init-paircars-setup`` .
 
 .. admonition:: Click here to see parameters
    :class: dropdown
